@@ -6,59 +6,60 @@ Radio de poche utilisée dans mon stack FPV, pilotant EdgeTX et le récepteur EL
 
 ## 1. Fiche d'identité
 
-| Caractéristique | Valeur |
-|---|---|
-| Fabricant / modèle | RadioMaster GX10 |
-| Format | Gamepad (manette), écran tactile en partie haute |
-| Dimensions | 180 × 165 × 83 mm |
-| Poids (sans batteries) | 456 g (version Standard) |
-| Finitions disponibles | Grey / Transparent Charcoal (version Standard) |
+> **Provenance de chaque donnée** : `[code]` = confirmé en lisant le code source EdgeTX ;
+> `[officiel]` = fiche produit constructeur, `radiomasterrc.com/products/gx10-radio-controller`.
+> Aucune autre source (blog, comparatif tiers) n'est utilisée dans ce document.
 
-Il existe aussi une version **GX10 MAX** (gimbals CNC haut de gamme, finition carbone, 485 g) —
-non concernée ici, je possède la version Standard.
+| Caractéristique | Valeur | Source |
+|---|---|---|
+| Fabricant / modèle | RadioMaster GX10 | `[officiel]` |
+| Dimensions | 180 × 165 × 83 mm | `[officiel]` |
+| Poids (sans batteries) | 456 g | `[officiel]` |
+| Couleur | Grey / Transparent Charcoal | `[officiel]` |
+
+Une version **GX10 MAX** existe également (gimbals CNC, finition carbone) d'après le catalogue
+constructeur — non concernée ici, je possède la version Standard.
 
 ---
 
 ## 2. Matériel — cœur de calcul et connectivité
 
-| Composant | Détail |
-|---|---|
-| Processeur | STM32 H7, précisément STM32H750 |
-| Stockage interne | 512 Mo |
-| Stockage externe | microSD jusqu'à 32 Go (insérer une carte désactive la mémoire interne) |
-| Écran | 2,8" IPS tactile, 320 × 240 |
-| Puce RF interne | Semtech LR1121 (2,4 GHz / 900 MHz) |
-| Firmware RF embarqué (constructeur, d'usine) | ExpressLRS 3.6.3 |
-| Gimbals | X4 V2 à effet Hall, sticks M3 (sans contact, grande durabilité) |
-| Canaux | jusqu'à 16 canaux (selon le récepteur) |
-| Baie de module | format Nano |
-| Antennes | une antenne rotative basse-profil 2,4 GHz, plus une antenne dual-band séparée selon la configuration RF choisie |
-| Boutons additionnels | six boutons RGB entièrement programmables, assignables aux modes de vol, fonctions EdgeTX, annonces télémétrie, etc. |
-| Alimentation | deux batteries Li-ion 18650 standard (plus grande capacité et autonomie qu'un format 18350) |
-| Puissance d'émission max | 1000 mW (réglable dans le menu ELRS) |
-
-**Commentaire :** le choix du format 18650 (plutôt que 18350 sur une Zorro classique) est un vrai
-argument autonomie — cohérent avec un usage FPV régulier où la batterie de la radio ne doit pas
-être le facteur limitant de la session.
+| Composant | Détail | Source |
+|---|---|---|
+| Processeur | STM32H7, précisément **STM32H750xB** | `[code]` (`CPU_TYPE_FULL STM32H750xB`, `gx10.json`) |
+| Stockage intégré (flash) | 512 Mo annoncés par le constructeur | `[officiel]` — **à nuancer** : le code ne définit qu'une fenêtre QSPI adressée de **16 Mo** (`QSPI_FLASH_SIZE 0x1000000`, `hal.h`) pour le firmware/stockage EdgeTX ; la puce physique peut avoir une capacité totale supérieure non entièrement adressée par ce build |
+| Stockage externe | microSD 32 Go, FAT32 | `[officiel]` |
+| Écran | 2,8" IPS tactile, 320 × 240 | `[code]` (`display.lcd_w/lcd_h`, `gx10.json`) **et** `[officiel]` |
+| Puce RF interne | Semtech LR1121 | `[officiel]` — **non trouvé littéralement dans le code** consulté (le code ne nomme que les broches/bus USART6 du module interne, pas le nom de la puce) |
+| Firmware RF d'usine (puce RF interne) | ExpressLRS 3.6.3 | `[officiel]` |
+| Fréquences | 2,4 GHz ISM ou Sub-G 900 MHz (selon configuration) | `[officiel]` |
+| Gimbals | X4-V2 à effet Hall, sticks M3 | `[officiel]` |
+| Canaux | jusqu'à 16 (selon récepteur) | `[officiel]` |
+| Antennes | antenne 2,4 GHz basse-profil rotative (gain 2 dB) + antenne dual-band incluse | `[officiel]` |
+| Boutons RGB programmables | 6 | `[officiel]` **et** `[code]` (`NUM_FUNCTIONS_SWITCHES 6`, `board.h`) |
+| Alimentation | 2× piles Li-ion 18650 (non incluses) | `[officiel]` |
+| Courant max mesuré | 850 mA @ 8,4 V à puissance d'émission maximale | `[officiel]` — aucune valeur en mW n'est publiée par le constructeur |
+| Baie de module externe | présente (`has_ext_module_support: true`, `gx10.json`) | `[code]` — le format physique exact ("Nano") n'est confirmé ni par le code ni par la fiche officielle consultée, donc non repris ici |
 
 ---
 
 ## 3. Logiciel embarqué
 
-| Logiciel | Version requise / installée |
-|---|---|
-| Firmware radio | EdgeTX 2.12.0 ou plus récent (version minimale constructeur) |
-| Version EdgeTX actuelle sur `dev` | `v2.12.6` (stable) |
-| Version EdgeTX actuelle sur `test` | `v3.0.0-rc1` (bêta — nouvelle UI couleur) |
-| Cible de build EdgeTX | `rm-h750` (famille Radiomaster, STM32 H750) |
-| Firmware ELRS d'usine (sur la puce LR1121) | ELRS 3.6.3 |
-| Support Lua | scripts Lua pris en charge pour widgets et automatisations personnalisées |
+| Logiciel | Version requise / installée | Source |
+|---|---|---|
+| Firmware radio minimal | EdgeTX 2.12.0 ou plus récent | `[officiel]` |
+| Version EdgeTX actuelle sur `dev` | `v2.12.6` (stable) | `[code]` (submodule `edgetx` du dépôt) |
+| Version EdgeTX actuelle sur `test` | `v3.0.0-rc1` (bêta — nouvelle UI couleur) | `[code]` |
+| Cible de build EdgeTX | `gx10`, carte `rm-h750` | `[code]` (`radio/src/targets/gx10/CMakeLists.txt`) |
+| Firmware RF d'usine (puce RF interne) | ExpressLRS 3.6.3 | `[officiel]` |
+| Support Lua | pris en charge | `[code]` (option `LUA` activée dans le build) |
 
-**Point de vigilance repéré :** le firmware ELRS **d'usine** sur la puce LR1121 est en version
-3.6.3, alors que mon dépôt `dev` pointe ELRS en version stable `4.1.0` (et `4.2.0-RC1` sur
-`test`). Avant de flasher une version plus récente du récepteur ELRS embarqué, il faudra
-vérifier la compatibilité LR1121 et la procédure de mise à jour spécifique à ce composant interne
-(différente d'un simple module externe branché en baie Nano).
+**Point de vigilance (recoupement officiel + code) :** le firmware ExpressLRS **d'usine** sur la
+puce RF interne est en version 3.6.3 (source officielle constructeur), alors que mon dépôt `dev`
+pointe ExpressLRS en version stable `4.1.0` (et `4.2.0-RC1` sur `test`, via le submodule `elrs`).
+Avant de mettre à jour le récepteur ELRS embarqué, il faudra vérifier la procédure de mise à jour
+spécifique à ce composant interne — la fiche constructeur ne détaille pas cette procédure, il
+faudra se référer à la documentation ExpressLRS elle-même le moment venu.
 
 ---
 
@@ -602,7 +603,11 @@ modèles, et émet la liaison ELRS reçue ensuite par la Matrix 1S.
 
 ## 10. Sources
 
-Fichiers du code source du dépôt EdgeTX (submodule `edgetx`, version `v3.0.0-rc1`) :
+### Source officielle constructeur
+
+- [RadioMaster GX10 Radio Controller](https://radiomasterrc.com/products/gx10-radio-controller) — fiche produit officielle (dimensions, poids, puce RF, firmware d'usine, canaux, antennes, stockage, gimbals, batterie)
+
+### Fichiers du code source du dépôt EdgeTX (submodule `edgetx`, version `v3.0.0-rc1`)
 
 - `radio/src/boards/hw_defs/gx10.json`
 - `radio/src/boards/rm-h750/board.h`
