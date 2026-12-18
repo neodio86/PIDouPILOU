@@ -43,10 +43,29 @@ pour résoudre l'écart de version déjà identifié (module interne en 3.6.3, d
 |---|---|---|
 | Matrix 1S Brushless Flight Controller | 3IN1 (BMI270) | 1 |
 
-Se recoupe avec `03-BETAFLIGHT.md`, `04-AM32.md`, `05-BLUEJAY.md`. **À vérifier séparément** : quel
-firmware ESC tourne réellement dessus (AM32, Bluejay, ou propriétaire BETAFPV) — détermine laquelle
-des deux fiches ESC s'applique, et donc lequel des deux formats de télémétrie (EDT bidirectionnel ou
-KISS série) est disponible sur ce matériel.
+Se recoupe avec `03-BETAFLIGHT.md`, `04-AM32.md`, `05-BLUEJAY.md`.
+
+**Firmware d'origine (confirmé, support.betafpv.com, fiche "Firmware for Matrix 1S Brushless
+Flight Controller 3IN1 HD")** :
+- FC : `Betaflight_4.5.1_BETAFPVG473` (build Betaflight 4.5.1 personnalisé BETAFPV pour le MCU
+  STM32G473) — **version très antérieure** à celle pinnée dans le monorepo (`betaflight/` =
+  2026.12.2, cf. `03-BETAFLIGHT.md`).
+- ESC : **Bluejay** `A_X_5_96KHz_V0.19.2` — confirme que c'est bien Bluejay (pas AM32, pas un
+  firmware propriétaire), mais une version plus ancienne que celle pinnée dans le monorepo
+  (`bluejay/` = v0.21.1-RC1, cf. `05-BLUEJAY.md`).
+- RX (module ELRS embarqué) : `ELRS 2.4G V3.5.3` — une **troisième version ELRS** distincte de
+  celle du module interne GX10 MAX (3.6.3, cf. section 2) et de celles pinnées dans le monorepo
+  (`elrs/` = 4.2.0-RC1 sur `test`, 4.1.0 sur `dev`). Trois versions ELRS différentes coexistent
+  donc dans l'écosystème matériel/logiciel réel.
+- MCU STM32G473CEU6 (168MHz), gyro BMI270 (confirmé : le modèle 3IN1 est passé au BMI270 en
+  série à partir du 5 janvier 2026, ce qui correspond à la variante achetée), ESC 12A continu /
+  18A crête.
+
+Point résolu : la question "quel firmware tourne réellement dessus" a sa réponse officielle
+ci-dessus (Bluejay, pas AM32 ni propriétaire). Reste ouvert : si on reflashe avec les versions
+du monorepo (plus récentes) ou si on garde le firmware d'origine BETAFPV, et donc lequel des deux
+formats de télémétrie ESC (EDT bidirectionnel via Bluejay, ou KISS série via AM32) serait disponible
+en cas de passage à AM32.
 
 ## 4. Moteurs
 
@@ -86,7 +105,7 @@ Tailles différentes correspondant chacune à un cadre différent (section 6).
 format intermédiaire) — chacun avec sa propre hélice assortie (section 5) et son propre pack de vis
 (section 9).
 
-## 7. Vidéo / FPV — deux écosystèmes distincts à ne pas confondre
+## 7. Vidéo / FPV — trois écosystèmes distincts à ne pas confondre
 
 | Article | Variante | Qté |
 |---|---|---|
@@ -95,16 +114,25 @@ format intermédiaire) — chacun avec sa propre hélice assortie (section 5) et
 | P1 Air Unit HD VTX | — | 1 |
 | VR04 HD FPV Goggles | VR04 HD Pro | 1 |
 
+**Correction (confirmé officiellement, betafpv.com/support.betafpv.com)** : le « P1 » n'est **pas**
+du DJI O4. C'est le système vidéo numérique propriétaire de BETAFPV lui-même, nommé **ArtLynk**
+(« P1 Air Unit HD VTX »), 1080p@60fps, ~60ms de latence, 200mW, jusqu'à ~400m-5km selon le modèle,
+compatible uniquement avec les goggles **VR04 HD** de BETAFPV. Une fiche produit BETAFPV le précise
+explicitement : le Meteor75 Pro P1 « n'inclut pas d'Air Unit DJI O4 — le VTX inclus est le BetaFPV
+P1 HD VTX ».
+
 - **Système analogique générique** : 5.8G VTX Antenna Packet — matériel 5.8GHz analogique classique.
-- **Écosystème DJI O4 (propriétaire, non documenté dans ce monorepo)** : P1 Air Unit HD VTX, VR04 HD
-  FPV Goggles, et tous les cadres/canopies nommés « O4 Air Unit » en section 6. La vidéo numérique
-  DJI O4 est un protocole propriétaire DJI, entièrement séparé du protocole CRSF/ELRS et du menu VTX
-  générique documenté dans `edgetx.md` section 4.4 et `FICHES-FORKS/02-ELRS.md` (le « VTX
-  Administrator » du menu Lua ELRS pilote un VTX analogique en CRSF, pas le lien vidéo O4 lui-même).
-  La radiocommande (canaux/switches) peut toujours passer par ELRS, mais le flux vidéo O4 ne transite
-  par aucun code de ce dépôt.
-- **Meteor75 Pro P1** : quadricoptère RTF/BNF complet, VTX « P1 » (marque BETAFPV) — non vérifié ici
-  s'il s'agit d'analogique ou d'un système propriétaire supplémentaire distinct du DJI O4.
+- **Écosystème ArtLynk / P1 (propriétaire BETAFPV, non documenté dans ce monorepo)** : P1 Air Unit
+  HD VTX, Meteor75 Pro P1 (FC Matrix 1S 3IN1 intégré), VR04 HD FPV Goggles. Protocole vidéo
+  propriétaire distinct de CRSF/ELRS et du menu VTX générique documenté dans `edgetx.md` section 4.4
+  et `FICHES-FORKS/02-ELRS.md` (le « VTX Administrator » du menu Lua ELRS pilote un VTX analogique
+  en CRSF, sans rapport avec ArtLynk). La radiocommande (canaux/switches) du Meteor75 Pro P1 passe
+  par ELRS 2.4GHz, mais le flux vidéo ArtLynk ne transite par aucun code de ce dépôt.
+- **Cadres/canopies « O4 Air Unit » (section 6)** : ce nommage désigne un **format mécanique**
+  (dimensions/fixation standardisées par DJI pour son Air Unit O4), pas nécessairement le protocole
+  DJI O4 lui-même — ces mêmes supports accueillent aussi bien un véritable DJI O4 Air Unit qu'un P1
+  Air Unit BETAFPV (même gabarit). **Non vérifié ici** : lequel des deux modules (DJI O4 réel ou P1
+  BETAFPV séparé en section 7) est destiné à être monté dans le Pavo Femto / Pavo20 Pro II.
 
 ## 8. Alimentation
 
@@ -147,10 +175,12 @@ alu est probablement destiné au Matrix FC/ESC ou à un module VTX.
 
 ## Ce qui reste à vérifier (honnête, non comblé par approximation)
 
-- Quel firmware tourne réellement sur le Matrix 1S 3IN1 (AM32, Bluejay, ou un firmware propriétaire
-  BETAFPV) — nécessaire pour savoir laquelle des fiches `04-AM32.md`/`05-BLUEJAY.md` s'applique.
-- Si le « P1 VTX » du Meteor75 Pro est un système propriétaire distinct du DJI O4 ou de l'analogique
-  générique.
 - Sens de la liaison élève/instructeur du module trainer Nano (GX10 MAX → T8L le plus probable, à
   confirmer) et réglages EdgeTX associés (canal de coupure, mixage trainer) — non détaillé ici.
 - Compatibilité exacte du M10 Mini-GPS avec le firmware Betaflight déjà documenté — non vérifiée ici.
+- Lequel des deux Air Units (DJI O4 réel, ou P1 BETAFPV/ArtLynk acheté séparément en section 7) est
+  destiné aux cadres « O4 Air Unit » (Pavo Femto / Pavo20 Pro II) — le format mécanique accepte les
+  deux, mais le choix réel n'est pas précisé dans la commande.
+- Si on reflashe le Matrix 1S 3IN1 avec les versions Betaflight/Bluejay du monorepo (plus récentes)
+  ou si on conserve le firmware d'origine BETAFPV (section 3) — et donc quel format de télémétrie ESC
+  (EDT bidirectionnel Bluejay, ou KISS série en cas de passage à AM32) sera réellement disponible.
