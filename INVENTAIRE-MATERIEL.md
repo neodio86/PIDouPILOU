@@ -117,13 +117,13 @@ format intermédiaire) — chacun avec sa propre hélice assortie (section 5) et
 **Correction (confirmé officiellement, betafpv.com/support.betafpv.com)** : le « P1 » n'est **pas**
 du DJI O4. C'est le système vidéo numérique propriétaire de BETAFPV lui-même, nommé **ArtLynk**
 (« P1 Air Unit HD VTX »), 1080p@60fps, ~60ms de latence, 200mW, jusqu'à ~400m-5km selon le modèle,
-compatible uniquement avec les goggles **VR04 HD** de BETAFPV. Une fiche produit BETAFPV le précise
+compatible uniquement avec les goggles **VR04 HD Pro** de BETAFPV. Une fiche produit BETAFPV le précise
 explicitement : le Meteor75 Pro P1 « n'inclut pas d'Air Unit DJI O4 — le VTX inclus est le BetaFPV
 P1 HD VTX ».
 
 - **Système analogique générique** : 5.8G VTX Antenna Packet — matériel 5.8GHz analogique classique.
 - **Écosystème ArtLynk / P1 (propriétaire BETAFPV, non documenté dans ce monorepo)** : P1 Air Unit
-  HD VTX, Meteor75 Pro P1 (FC Matrix 1S 3IN1 intégré), VR04 HD FPV Goggles. Protocole vidéo
+  HD VTX, Meteor75 Pro P1 (FC Matrix 1S 3IN1 intégré), VR04 HD Pro FPV Goggles. Protocole vidéo
   propriétaire distinct de CRSF/ELRS et du menu VTX générique documenté dans `edgetx.md` section 4.4
   et `FICHES-FORKS/02-ELRS.md` (le « VTX Administrator » du menu Lua ELRS pilote un VTX analogique
   en CRSF, sans rapport avec ArtLynk). La radiocommande (canaux/switches) du Meteor75 Pro P1 passe
