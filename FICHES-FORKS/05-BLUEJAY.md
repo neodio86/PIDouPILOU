@@ -1,0 +1,89 @@
+# Fiche fork — Bluejay (firmware ESC)
+
+> Source : rapport d'investigation détaillé produit par un agent dédié cette session, citations
+> file:line systématiques (`Bluejay.asm`, `Modules/DShot.asm`, `Modules/Scheduler.asm`,
+> `Modules/Isrs.asm`, comparaison croisée avec AM32 et Betaflight).
+
+## 1. Identité
+
+| Champ | Valeur | Source |
+|---|---|---|
+| Nom | Bluejay | `Bluejay.asm:382` (tag EEPROM `"Bluejay (.1 RC1)"`) |
+| Dépôt officiel | `bird-sanctuary/bluejay` | `SOURCES-MONOREPO.md` |
+| Version snapshotée | `v0.21.1-RC1` | `SOURCES-MONOREPO.md` |
+| Révision firmware (code) | 0.21 (`EEPROM_FW_SUB_REVISION EQU 21`) | `Bluejay.asm:330-331` |
+| Révision layout EEPROM | 208 | `Bluejay.asm:332` |
+| Licence | GPL-3.0 | `COPYING` |
+| Langage | **Assembleur 8051 pur** (Keil A51/AX51) — aucun fichier `.c`/`.h` | `Makefile:16-20` |
+| Cibles MCU | SiLabs EFM8 BB21, BB51 (BB10/« L layout » déprécié) | `README.md` |
+
+**Origine du fork** : Bluejay est un fork de **BLHeli_S** (Steffen Skaug), lui-même d'abord re-nommé
+« Bluejay » par Mathias Rasmussen, puis **détaché une seconde fois** par l'organisation
+`bird-sanctuary` (ce dépôt) pour disposer de ses propres outils GitHub — trois strates d'auteurs
+visibles dans chaque en-tête de fichier (Mosquera / Rasmussen / Skaug). Changement de fond : BLHeli_S
+supportait aussi des protocoles analogiques (PPM/Oneshot/Multishot) ; Bluejay les a retirés pour
+devenir **exclusivement DShot** (`CHANGELOG.md`, « Remove legacy (non-DShot) protocols »).
+
+**Point de vigilance documenté par l'agent** : le `CHANGELOG.md` s'arrête à la version 0.16.2 et
+annonce explicitement son propre abandon (« This Changelog will thus not be continuted anymore »).
+Il ne reflète donc pas la version réelle actuelle (0.21) — les notes de version GitHub font foi, non
+consultables depuis ce dépôt local.
+
+## 2. Rôle fonctionnel
+
+Firmware ESC brushless, protocole d'entrée **exclusivement DShot**. Le commentaire d'en-tête mentionne
+DShot150/300/600, mais **vérifié en code** : seuls DShot300 et DShot600 sont réellement testés et
+armés (`setup_dshot`, `Bluejay.asm:563-592`) — DShot150 a été retiré depuis son ajout en version 0.8,
+aucune trace dans le code actuel. Mode bidirectionnel (« 3D ») avec commandes dédiées
+(`CMD_BIDIR_ON`/`CMD_BIDIR_OFF`). PWM de commutation sélectionnable 24/48/96 kHz. Mode « turtle »
+(retournement) et réglage de force de freinage.
+
+## 3. Télémétrie ESC — uniquement DShot bidirectionnel, pas de canal série séparé
+
+Pas d'UART exploité pour la télémétrie (MCU EFM8 8051) — **un seul mécanisme**, bit-bang sur le même
+fil RC/DShot (`RTX_PIN`, défini par layout) :
+- Fin de décodage DShot (routine Timer1) : si signal inversé (bidirectionnel) et télémétrie en
+  attente, le pin bascule en sortie push-pull (`Isrs.asm` ~472-488), Timer0 génère le signal bit par
+  bit puis remet le pin en entrée open-drain.
+- Construction du paquet (`dshot_tlm_create_packet`, `DShot.asm:231-348`) : calcul de l'e-period à
+  partir du compteur de commutation, encodage 12 bits « eeem mmmmmmmm », checksum XOR inversé 4 bits,
+  encodage GCR du mot 16 bits.
+- **eRPM** par défaut, **Extended DShot Telemetry (EDT)** en alternance cyclique (ordonnanceur à 8
+  étapes de 128 ms) : trame « demag metric », trame « status » (flags démag/désync/stall), trames
+  debug1/debug2 (**stubs figés, non fonctionnels, valeurs codées en dur**), trame **température**
+  (lue sur l'ADC interne), trame enable/disable EDT.
+- **Confirmé absent** (recherche exhaustive, aucune occurrence) : **tension et courant ne sont jamais
+  transmis** par Bluejay — contrairement à AM32 qui envoie les deux.
+- Particularité de sécurité : un « safety arm » peut bloquer le démarrage moteur tant que la
+  télémétrie étendue n'est pas confirmée active (`Pgm_Safety_Arm`, `Bluejay.asm:693-702`) — absent de
+  BLHeli_S d'origine.
+
+## 4. Points de croisement avec le reste du monorepo (confirmés)
+
+### → AM32 — même standard EDT, deux implémentations indépendantes
+Voir fiche AM32 section 4. Confirmé des deux côtés : table GCR identique, même schéma de
+signalisation enable/disable EDT. Différence : AM32 a un canal KISS série en plus (absent chez
+Bluejay) et envoie tension/courant en EDT (Bluejay non).
+
+### → Betaflight — format EDT directement référencé dans le code Betaflight
+`betaflight/src/main/drivers/dshot.c:228` cite **littéralement** l'URL
+`https://github.com/bird-sanctuary/extended-dshot-telemetry` — le même organisme GitHub qui héberge
+ce fork de Bluejay. Le décodeur Betaflight reconnaît 8 types de trames étendues
+(`DSHOT_TELEMETRY_TYPE_eRPM/TEMPERATURE/VOLTAGE/CURRENT/DEBUG1/DEBUG2/DEBUG3/STATE_EVENTS`) — famille
+identique à celle produite par Bluejay (et AM32). Le décodage GCR 16 bits côté Betaflight correspond
+exactement à l'encodage de `dshot_12bit_encode` (`DShot.asm:360-440`). Bluejay n'utilise jamais le
+canal KISS série que Betaflight décode par ailleurs pour AM32.
+
+### → Betaflight-configurator — aucun lien de flashing trouvé
+Recherche confirmée négative côté Betaflight-configurator (`MSP_SET_PASSTHROUGH` marqué « Not used »).
+Le flashing/configuration de Bluejay passe par des outils **externes à ce monorepo** : ESC
+Configurator (PWA) et Bluejay Configurator (standalone), cités dans le README mais absents de ce
+dépôt. Flash série alternatif via script `tools/efm8load.py` + cible Makefile `efm8load`.
+
+## 5. Particularités notables
+
+- Build dépendant d'un outillage propriétaire Keil C51 (AX51/LX51/Ohx51 sous Wine) — contrainte de
+  build absente des autres firmwares C modernes du monorepo (AM32, Betaflight, EdgeTX).
+- Deux dépôts historiques du nom « Bluejay » à ne pas confondre (`mathiasvr/bluejay` original vs
+  `bird-sanctuary/bluejay`, ce dépôt) — le CHANGELOG garde la trace de l'ancien, pas du nouveau.
+- Changelog généré via `npx mathiasvr/generate-changelog`, autre trace de l'héritage historique.
