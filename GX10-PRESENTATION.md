@@ -136,7 +136,100 @@ présence d'un IMU (gyro), le contrôleur tactile exact (Goodix GT911), la fréq
 
 ---
 
-## 5. Place dans mon stack FPV
+## 5. Diagramme matériel complet (d'après le code source)
+
+Sources : `radio/src/boards/rm-h750/board.h`, `radio/src/targets/gx10/hal.h`,
+`radio/src/boards/hw_defs/gx10.json`.
+
+```mermaid
+flowchart TB
+    MCU["STM32H750xB — 480 MHz\n(cœur EdgeTX)"]
+
+    subgraph DISPLAY["Affichage"]
+        LCD["Écran IPS 320x240, 16 bits\nSPI1 @ 100 MHz\nNRST, FMARK(TE)"]
+        TOUCH["Tactile Goodix GT911\nI2C_B2 (I2C1), EXTI2"]
+    end
+
+    subgraph STORAGE["Stockage"]
+        QSPI["Flash QSPI interne\n16 Mo (0x1000000)"]
+        SD1["microSD principale\nSDMMC1"]
+        SD2["Slot SD secondaire\nSDMMC2 + détection présence (PH.08)"]
+    end
+
+    subgraph AUDIO["Audio"]
+        CODEC["Codec audio TAS2505\nI2S2 + SPI2, détection casque (PH.14)"]
+        MIC["Micro PDM (LMD4737T261)\nDFSDM1, horloge 1.6 MHz"]
+    end
+
+    subgraph RF["Baies RF — modules"]
+        INT["Module INTERNE (baie Nano)\nLR1121 / ExpressLRS\nUSART6, DMA1 Stream1/5\nAlim: PB.13"]
+        EXT["Module EXTERNE (baie externe)\nUSART2 + TIM5 (PPM/série)\nAlim: PD.04"]
+        BT["Module Bluetooth\n(GPIO ON/OFF dédié)"]
+    end
+
+    subgraph SERIAL["Ports série additionnels"]
+        TELE["Port télémétrie CRSF\nUSART1, TX=PA.09"]
+        AUX["Port AUX série\nUSART3, alim PE.06"]
+        TRAINER["Port Trainer (in/out)\nTIM8, détection branchement PH.04"]
+        SPORT["Connecteur S.Port update\n(non présent sur GX10)"]
+    end
+
+    subgraph INPUTS["Entrées physiques"]
+        STICKS["4 sticks (gimbals Hall)\nADC1, GPIOA/C"]
+        SLIDERS["2 sliders SL1/SL2\nADC1, GPIOB/C"]
+        SW8["8 interrupteurs SA-SH\n(2POS/3POS), GPIOJ/K"]
+        SW6["6 interrupteurs CFS SW1-SW6\n(boutons RGB), GPIOI/K"]
+        KEYS["7 touches: EXIT/ENTER/\nPAGEUP/PAGEDN/MDL/TELE/SYS"]
+        TRIMS["4 trims T1-T4\n(inc/dec), GPIOJ/K"]
+        ROTENC["Molette rotative\nTIM17, GPIOI/J"]
+        IMU["IMU (gyro/accéléromètre)\nI2C_B1 (I2C4), adresse 0x6A"]
+    end
+
+    subgraph OUTPUTS["Retours / sorties"]
+        BACKLIGHT["Rétroéclairage écran\nTIM1"]
+        LEDGIMBAL["Anneaux LED gimbals\n2x10 LED, TIM2 (bling)"]
+        LEDCFS["LED boutons CFS\n6 LED"]
+        LEDSTATUS["LED de statut RVB\nTIM7, GPIOI"]
+        HAPTIC["Moteur haptique (PWM)\nTIM3, GPIOC.07"]
+    end
+
+    subgraph POWER["Alimentation"]
+        BATT["2x Li-ion 18650\nmesure VBAT sur ADC3"]
+        RTCBAT["Pile RTC (horloge)\nmesure séparée ADC3"]
+        USB["USB (charge + data)\nGPIOA (D+/D-), GPIOH (VBUS)"]
+        PWRSW["Interrupteur d'alimentation\nGPIOA.01"]
+    end
+
+    MCU --- DISPLAY
+    MCU --- STORAGE
+    MCU --- AUDIO
+    MCU --- RF
+    MCU --- SERIAL
+    MCU --- INPUTS
+    MCU --- OUTPUTS
+    MCU --- POWER
+```
+
+### Points clés révélés par ce diagramme
+
+- **Le module interne (baie Nano, LR1121/ELRS) communique en USART6** — DMA dédié à l'émission
+  (Stream1) et à la réception (Stream5) sur DMA1, séparé de tout le reste.
+- **Le module externe** utilise à la fois un **timer (TIM5)** pour la génération d'impulsions
+  (PPM/protocoles classiques) et un **USART2** pour les protocoles série (CRSF, etc.) — donc deux
+  chemins de données selon le type de module externe branché.
+- **Le port télémétrie dédié (USART1)** est séparé des deux baies de module — c'est le chemin
+  utilisé par défaut en interne.
+- **Il n'y a pas de connecteur S.Port update** sur la GX10 (`HAS_SPORT_UPDATE_CONNECTOR()` vaut
+  `false` dans le code) — confirmé directement par le firmware.
+- **Deux lecteurs de carte existent réellement** : le slot microSD principal (SDMMC1) et un
+  second slot (SDMMC2) avec broche de détection de présence dédiée — une information absente des
+  fiches produit consultées précédemment.
+- **Le câblage audio (I2S2/SPI2, codec TAS2505) est partagé avec la TX15** d'après un commentaire
+  du code — confirme une plateforme matérielle commune entre plusieurs radios Radiomaster.
+
+---
+
+## 6. Place dans mon stack FPV
 
 ```
 GX10 (EdgeTX + ELRS interne)
@@ -153,9 +246,9 @@ modèles, et émet la liaison ELRS reçue ensuite par la Matrix 1S.
 
 ---
 
-## 6. Sources
+## 7. Sources
 
-- Fichier de définition matérielle du code source : `edgetx/radio/src/boards/hw_defs/gx10.json` (submodule `edgetx`, version `v3.0.0-rc1`)
+- Fichiers du code source EdgeTX (submodule `edgetx`, version `v3.0.0-rc1`) : `radio/src/boards/hw_defs/gx10.json`, `radio/src/boards/rm-h750/board.h`, `radio/src/targets/gx10/hal.h`
 - [Review complète RadioMaster GX10 — Oscar Liang](https://oscarliang.com/radiomaster-gx10/)
 - [Fiche produit n-factory.de (version EU LBT)](https://n-factory.de/RadioMaster-GX10-ELRS-Radio-Controller-EU-LBT-Grey)
 - [Présentation we are fpv (FR)](https://www.wearefpv.fr/radiomaster-gx10-gx10-max-20261111/)
