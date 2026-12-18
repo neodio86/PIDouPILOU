@@ -14,11 +14,17 @@ Radio de poche utilisée dans mon stack FPV, pilotant EdgeTX et le récepteur EL
 |---|---|---|
 | Fabricant / modèle | RadioMaster GX10 | `[officiel]` |
 | Dimensions | 180 × 165 × 83 mm | `[officiel]` |
-| Poids (sans batteries) | 456 g | `[officiel]` |
-| Couleur | Grey / Transparent Charcoal | `[officiel]` |
+| Poids (sans batteries) | 485 g | `[officiel]` |
+| Couleur | Gold / Red / Transparent Charcoal | `[officiel]` |
+| Édition | **MAX** (c'est la version que je possède, pas la Standard) | — |
 
-Une version **GX10 MAX** existe également (gimbals CNC, finition carbone) d'après le catalogue
-constructeur — non concernée ici, je possède la version Standard.
+Correction : je possède la version **GX10 MAX**, pas la Standard — poids et coloris ci-dessus
+corrigés en conséquence. D'après la fiche constructeur et un comparatif tiers (`oscarliang.com`),
+les deux éditions partagent **le même processeur, le même écran et le même module ExpressLRS
+interne** ; les différences portent uniquement sur les gimbals (X4-V2 Hall standard vs AG01 Mini V2
+CNC Hall sur la MAX), la molette (standard vs CNC aluminium), la finition (standard vs « carbon-look
+»), et le poids (456 g vs 485 g). Tous les éléments `[code]` de cette fiche (STM32H750xB, LR1121,
+écran, 6 boutons RGB, etc.) restent donc valables pour la MAX.
 
 ---
 
@@ -33,7 +39,7 @@ constructeur — non concernée ici, je possède la version Standard.
 | Puce RF interne | Semtech LR1121 | `[officiel]` — **non trouvé littéralement dans le code** consulté (le code ne nomme que les broches/bus USART6 du module interne, pas le nom de la puce) |
 | Firmware RF d'usine (puce RF interne) | ExpressLRS 3.6.3 | `[officiel]` |
 | Fréquences | 2,4 GHz ISM ou Sub-G 900 MHz (selon configuration) | `[officiel]` |
-| Gimbals | X4-V2 à effet Hall, sticks M3 | `[officiel]` |
+| Gimbals | **AG01 Mini V2 à effet Hall, CNC**, sticks M3 (édition MAX ; la Standard a des X4-V2) | `[officiel]` |
 | Canaux | jusqu'à 16 (selon récepteur) | `[officiel]` |
 | Antennes | antenne 2,4 GHz basse-profil rotative (gain 2 dB) + antenne dual-band incluse | `[officiel]` |
 | Boutons RGB programmables | 6 | `[officiel]` **et** `[code]` (`NUM_FUNCTIONS_SWITCHES 6`, `board.h`) |

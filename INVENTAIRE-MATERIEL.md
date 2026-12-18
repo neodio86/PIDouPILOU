@@ -7,24 +7,25 @@
 
 ## 1. Radios (émetteurs, TX)
 
-| Article | Variante | Qté | Stock |
-|---|---|---|---|
-| Radiomaster GX10 Max ELRS | 868MHz/2,4GHz, Charcoal | 1 | **Rupture de stock** |
-| Radiomaster T8L ELRS | Bleu | 1 | En stock |
+| Article | Variante | Qté |
+|---|---|---|
+| Radiomaster GX10 Max ELRS | 868MHz/2,4GHz, Charcoal | 1 |
+| Radiomaster T8L ELRS | Bleu | 1 |
 
-**Point de vigilance** : ne pas confondre la **GX10 Max** ci-dessus (double bande 868MHz/2,4GHz,
-rupture de stock) avec la GX10 déjà documentée dans `GX10-PRESENTATION.md` (celle au module RF
-interne ExpressLRS 3.6.3 d'usine). À clarifier : radio de remplacement ou radio secondaire ?
+**Radio principale confirmée** : GX10 **MAX** (pas la Standard) — `GX10-PRESENTATION.md` a été corrigé
+en conséquence (poids 485 g, gimbals AG01 Mini V2 CNC, coloris Gold/Red/Transparent Charcoal). Les
+deux éditions partagent le même processeur STM32H750xB, le même écran et le même module ExpressLRS
+interne (LR1121) — tout ce qui est `[code]` dans cette fiche reste donc valable.
 
 ## 2. Récepteurs, liaison ELRS et outils de flashage
 
-| Article | Variante | Qté | Stock |
-|---|---|---|---|
-| Radiomaster XR2 Nano 2,4GHz ELRS | — | 1 | En stock |
-| ExpressLRS Recovery Dongle | — | 1 | — |
-| Radiomaster ELRS USB UART Flasher V2 | — | 1 | En stock |
-| Radiomaster Wireless trainer module – Nano | — | 1 | En stock |
-| Radiomaster Pocket Stick Extender Set | — | 1 | En stock |
+| Article | Variante | Qté |
+|---|---|---|
+| Radiomaster XR2 Nano 2,4GHz ELRS | — | 1 |
+| ExpressLRS Recovery Dongle | — | 1 |
+| Radiomaster ELRS USB UART Flasher V2 | — | 1 |
+| Radiomaster Wireless trainer module – Nano | — | 1 |
+| Radiomaster Pocket Stick Extender Set | — | 1 |
 
 Se recoupe avec `FICHES-FORKS/01-EDGETX.md` et `02-ELRS.md`. Le **Flasher V2** est l'outil pertinent
 pour résoudre l'écart de version déjà identifié (module interne en 3.6.3, dépôt `elrs/` en
@@ -54,7 +55,7 @@ KISS série) est disponible sur ce matériel.
 | Gemfan Hurricane 2015-2 | Bleu, 1,5mm, 8 pcs/lot | 1 lot |
 | Gemfan 45mm-3 | Gris, 1,5mm, 8 pcs/lot | 1 lot |
 | Gemfan 1816-3 | 1,5mm, 8 pcs/lot | 1 lot |
-| Gemfan 1811 45mm-3 | 1,5mm, 12 pcs/lot | 1 lot — **Rupture de stock** |
+| Gemfan 1811 45mm-3 | 1,5mm, 12 pcs/lot | 1 lot |
 | Gemfan 40mm-4 1636 | Bleu, 1,5mm, 8 pcs/lot | 1 lot |
 | Gemfan 40mm-4 1609 | Noir, 1,5mm, 8 pcs/lot | 1 lot |
 
@@ -101,20 +102,20 @@ format intermédiaire) — chacun avec sa propre hélice assortie (section 5) et
 
 ## 8. Alimentation
 
-| Article | Variante | Qté | Stock |
-|---|---|---|---|
-| HexaCharger 1S Charger | HexaCharger Pro | 1 | — |
-| BetaFPV Lava II 680mAh 1S 95C HV | lot de 4 | 2 lots (8 cellules) | En stock |
-| Lishen INR18650-30E 3000mAh – 6A | — | 12 | En stock |
+| Article | Variante | Qté |
+|---|---|---|
+| HexaCharger 1S Charger | HexaCharger Pro | 1 |
+| BetaFPV Lava II 680mAh 1S 95C HV | lot de 4 | 2 lots (8 cellules) |
+| Lishen INR18650-30E 3000mAh – 6A | — | 12 |
 
 Les Lava II 1S sont pour les whoops. Les 18650 sont probablement destinées au pack radio/goggles
 (GX10, VR04) plutôt qu'aux whoops eux-mêmes.
 
 ## 9. Capteurs
 
-| Article | Qté | Stock |
-|---|---|---|
-| FlyfishRC M10 Mini-GPS | 1 | En stock |
+| Article | Qté |
+|---|---|
+| FlyfishRC M10 Mini-GPS | 1 |
 
 Pertinent pour le **retour automatique (GPS Rescue)** et le **geofence** documentés dans
 `03-BETAFLIGHT.md` section 4.6 : ces deux fonctionnalités exigent un fix GPS (`minSats`,
@@ -144,6 +145,6 @@ alu est probablement destiné au Matrix FC/ESC ou à un module VTX.
   BETAFPV) — nécessaire pour savoir laquelle des fiches `04-AM32.md`/`05-BLUEJAY.md` s'applique.
 - Si le « P1 VTX » du Meteor75 Pro est un système propriétaire distinct du DJI O4 ou de l'analogique
   générique.
-- Si la GX10 Max (double bande 868MHz/2,4GHz) remplace la GX10 déjà présentée dans
-  `GX10-PRESENTATION.md` ou s'ajoute comme radio secondaire.
+- Rôle exact du Radiomaster T8L ELRS (868MHz/2,4GHz) par rapport à la GX10 MAX — radio secondaire,
+  de secours, ou autre usage ?
 - Compatibilité exacte du M10 Mini-GPS avec le firmware Betaflight déjà documenté — non vérifiée ici.
