@@ -73,39 +73,77 @@ en cas de passage à AM32.
 |---|---|
 | RCinpower GTS V3 1003 18000Kv | 5 |
 
-## 5. Hélices
+## 5. Cadres, visserie et hélices (regroupés par cadre, vérifié betafpv.com/oscarliang.com)
+
+3 cadres Pavo de tailles différentes, chacun nativement conçu pour un Air Unit vidéo numérique
+(DJI O4 ou dérivé) — à ne pas confondre avec le P1/ArtLynk du Meteor75 Pro (section 7, écosystème
+séparé). Les packs de vis et hélices de la commande sont regroupés ci-dessous par cadre plutôt que
+par catégorie, avec le niveau de certitude de chaque rapprochement.
+
+### Pavo Femto Brushless Whoop Frame (O4 Air Unit Frame, Transparent Gray) — 1, wheelbase 75mm
+
+- **Pack de vis** : BETAFPV Drone Screw Pack – Pavo Femto (1) — correspondance directe au nom.
+- **Hélice officielle confirmée** (betafpv.com, oscarliang.com) : Gemfan 1611 tri-pale (40mm).
+  **Aucune référence exacte « 1611 » dans la commande.** Les deux hélices 40mm achetées (Gemfan
+  40mm-4 1636, Gemfan 40mm-4 1609) sont du bon diamètre (40mm) mais annoncées **4 pales**, pas 3 —
+  à vérifier avant montage, ce n'est pas la pièce catalogue exacte recommandée par BETAFPV.
+- **Canopy probable, non confirmé** : « Canopy for O4 Air Unit » (Green) — le pack officiel Pavo
+  Femto inclut un « O4 Air Unit Bracket » de 1ʳᵉ génération (Top/Bottom Plate + DJI O4 Camera
+  Bracket), cohérent avec cette dénomination, mais l'intitulé exact de l'article commandé n'est
+  pas garanti identique à celui du catalogue BETAFPV.
+
+### Pavo Pico II Brushless Whoop Frame (Transparent Gray) — 1, wheelbase 80mm
+
+- **Pack de vis : absent de la commande.** Aucun des 3 packs de vis achetés ne nomme le Pico (II) —
+  le cadre est annoncé « 4-screw design » par BETAFPV (moins de vis que les autres), mais ça reste
+  un point ouvert à combler avant montage.
+- **Hélice officielle confirmée** (pyrodrone.com, "Recommended Parts" du Pavo Pico II) : GF 45mm
+  tri-pale — **correspond exactement** à l'article « Gemfan 45mm-3 » (gris, 1 lot) de la commande.
+- **Canopy probable, non confirmé** : l'un des « Canopy II for O4 Air Unit » (bracket de 2ᵉ
+  génération, partagé avec le Pavo20 Pro II ci-dessous) — impossible de départager lequel des deux
+  cadres à partir du seul nom de l'article.
+
+### Pavo20 Pro II Brushless Whoop Frame (O4 Air Unit Pro Frame, Transparent Grey) — 1, wheelbase 93,9mm
+
+- **Pack de vis** : BETAFPV Drone Screw Pack – Pavo20/Pavo20 Pro (1) — **non confirmé** que ce pack
+  (sans suffixe « II ») couvre bien la révision « Pro II » réellement achetée ; à vérifier.
+- **Hélice officielle confirmée** (rcdrone.top, tableau constructeur ; pyrodrone.com) : Gemfan 2218
+  tri-pale (1,5mm). **Absente de la commande** : aucune des 6 références d'hélices achetées ne
+  correspond à ce code. Point à combler avant le premier vol de ce cadre précis.
+- **Canopy probable, non confirmé** : l'un des « Canopy II for O4 Air Unit » restants — même
+  réserve que pour le Pavo Pico II (impossible de départager les deux cadres par le nom seul).
+
+### Hélices restantes, non rattachées avec certitude à l'un des 3 cadres ci-dessus
 
 | Article | Variante | Qté |
 |---|---|---|
 | Gemfan Hurricane 2015-2 | Bleu, 1,5mm, 8 pcs/lot | 1 lot |
-| Gemfan 45mm-3 | Gris, 1,5mm, 8 pcs/lot | 1 lot |
 | Gemfan 1816-3 | 1,5mm, 8 pcs/lot | 1 lot |
 | Gemfan 1811 45mm-3 | 1,5mm, 12 pcs/lot | 1 lot |
-| Gemfan 40mm-4 1636 | Bleu, 1,5mm, 8 pcs/lot | 1 lot |
-| Gemfan 40mm-4 1609 | Noir, 1,5mm, 8 pcs/lot | 1 lot |
 
-Tailles différentes correspondant chacune à un cadre différent (section 6).
+Le « Gemfan 1811 45mm-3 » est probablement du stock pour le **Meteor75 Pro P1** (section 7, RTF
+complet, hors des 3 cadres Pavo) : une source officielle confirme que le Meteor75 Pro utilise,
+comme le Pavo Pico II, des hélices tri-pales 45mm. Les deux autres (Hurricane 2015-2, 1816-3) sont
+plus petites et **restent non attribuées avec certitude** — non vérifié à quel usage elles
+correspondent dans cette commande.
 
-## 6. Cadres / châssis et canopies
+### Pack de vis non lié aux 3 cadres Pavo
+
+Le pack **BETAFPV Drone Screw Pack – Air65/Air75/Meteor65 Pro/Meteor75 Pro/Cetus Pro** correspond
+au **Meteor75 Pro P1** complet (RTF, section 7), pas à l'un des 3 cadres Pavo ci-dessus.
+
+### Canopies et accessoires de cadre restants (non départagés avec certitude)
 
 | Article | Variante | Qté |
 |---|---|---|
-| Pavo Femto Brushless Whoop Frame | O4 Air Unit Frame, Transparent Gray | 1 |
-| Pavo20 Pro II Brushless Whoop Frame | O4 Air Unit Pro Frame, Transparent Grey | 1 |
-| Pavo Pico II Brushless Whoop Frame | Frame, Transparent Gray | 1 |
 | Air II Canopy | Transparent Orange | 1 |
-| Canopy for O4 Air Unit | Green | 1 |
 | Canopy II for O4 Air Unit | Canopy / Blue | 1 |
 | Canopy II for O4 Air Unit | Shock-absorbing Balls / Black | 1 |
 | Canopy II for O4 Air Unit | DJI O4 Camera Mount / Black | 1 |
 | Micro Canopy for HD Camera | White | 1 |
 | Shock-absorbing Components for O4 Air Unit | — | 1 |
 
-3 cadres de tailles différentes, pour 3 usages distincts (whoop très léger, whoop « Pro » plus gros,
-format intermédiaire) — chacun avec sa propre hélice assortie (section 5) et son propre pack de vis
-(section 9).
-
-## 7. Vidéo / FPV — trois écosystèmes distincts à ne pas confondre
+## 6. Vidéo / FPV — trois écosystèmes distincts à ne pas confondre
 
 | Article | Variante | Qté |
 |---|---|---|
@@ -128,13 +166,13 @@ P1 HD VTX ».
   et `FICHES-FORKS/02-ELRS.md` (le « VTX Administrator » du menu Lua ELRS pilote un VTX analogique
   en CRSF, sans rapport avec ArtLynk). La radiocommande (canaux/switches) du Meteor75 Pro P1 passe
   par ELRS 2.4GHz, mais le flux vidéo ArtLynk ne transite par aucun code de ce dépôt.
-- **Cadres/canopies « O4 Air Unit » (section 6)** : ce nommage désigne un **format mécanique**
+- **Cadres/canopies « O4 Air Unit » (section 5)** : ce nommage désigne un **format mécanique**
   (dimensions/fixation standardisées par DJI pour son Air Unit O4), pas nécessairement le protocole
   DJI O4 lui-même — ces mêmes supports accueillent aussi bien un véritable DJI O4 Air Unit qu'un P1
   Air Unit BETAFPV (même gabarit). **Non vérifié ici** : lequel des deux modules (DJI O4 réel ou P1
-  BETAFPV séparé en section 7) est destiné à être monté dans le Pavo Femto / Pavo20 Pro II.
+  BETAFPV séparé en section 6) est destiné à être monté dans le Pavo Femto / Pavo20 Pro II.
 
-## 8. Alimentation
+## 7. Alimentation
 
 | Article | Variante | Qté |
 |---|---|---|
@@ -145,7 +183,7 @@ P1 HD VTX ».
 Les Lava II 1S sont pour les whoops. Les 18650 sont probablement destinées au pack radio/goggles
 (GX10, VR04) plutôt qu'aux whoops eux-mêmes.
 
-## 9. Capteurs
+## 8. Capteurs
 
 | Article | Qté |
 |---|---|
@@ -156,31 +194,35 @@ Pertinent pour le **retour automatique (GPS Rescue)** et le **geofence** documen
 `allowArmingWithoutFix`) — ce module est la pièce manquante pour les activer. Compatibilité exacte
 avec le firmware Betaflight déjà documenté (protocole GPS, port série requis) **non vérifiée ici**.
 
-## 10. Accessoires mécaniques, éclairage, connectique
+## 9. Accessoires mécaniques, éclairage, connectique
 
 | Article | Variante | Qté |
 |---|---|---|
-| BETAFPV Drone Screw Pack | Air65/Air75/Meteor65 Pro/Meteor75 Pro/Cetus Pro | 1 |
-| BETAFPV Drone Screw Pack | Pavo Femto | 1 |
-| BETAFPV Drone Screw Pack | Pavo20/Pavo20 Pro | 1 |
 | NightFire RGB LED Strip | LED Strip seule (500mm) | 1 |
 | NightFire RGB LED Strip | Controller + LED Strip (500mm) | 1 |
 | BetaFPV BT2.0 U Kabel | lot de 6 | 1 lot |
 | Aluminium-Kühlkörper 20x20x6 | — | 1 |
 
-Les 3 packs de vis correspondent chacun à un cadre distinct de la section 6. La bande LED NightFire
-correspond directement à l'accessoire « éclairage » déjà anticipé dans `edgetx.md` section 4.5
-(sortie PWM 10kHz ou on/off du récepteur ELRS, ou AUX channel via Betaflight). Le dissipateur
-alu est probablement destiné au Matrix FC/ESC ou à un module VTX.
+Les 3 packs de vis BETAFPV ont été déplacés et regroupés avec leur cadre respectif en section 5. La
+bande LED NightFire correspond directement à l'accessoire « éclairage » déjà anticipé dans
+`edgetx.md` section 4.5 (sortie PWM 10kHz ou on/off du récepteur ELRS, ou AUX channel via
+Betaflight). Le dissipateur alu est probablement destiné au Matrix FC/ESC ou à un module VTX.
 
 ## Ce qui reste à vérifier (honnête, non comblé par approximation)
 
 - Sens de la liaison élève/instructeur du module trainer Nano (GX10 MAX → T8L le plus probable, à
   confirmer) et réglages EdgeTX associés (canal de coupure, mixage trainer) — non détaillé ici.
 - Compatibilité exacte du M10 Mini-GPS avec le firmware Betaflight déjà documenté — non vérifiée ici.
-- Lequel des deux Air Units (DJI O4 réel, ou P1 BETAFPV/ArtLynk acheté séparément en section 7) est
+- Lequel des deux Air Units (DJI O4 réel, ou P1 BETAFPV/ArtLynk acheté séparément en section 6) est
   destiné aux cadres « O4 Air Unit » (Pavo Femto / Pavo20 Pro II) — le format mécanique accepte les
   deux, mais le choix réel n'est pas précisé dans la commande.
 - Si on reflashe le Matrix 1S 3IN1 avec les versions Betaflight/Bluejay du monorepo (plus récentes)
   ou si on conserve le firmware d'origine BETAFPV (section 3) — et donc quel format de télémétrie ESC
   (EDT bidirectionnel Bluejay, ou KISS série en cas de passage à AM32) sera réellement disponible.
+- Hélice exacte « Gemfan 1611 » (Pavo Femto) et « Gemfan 2218 » (Pavo20 Pro II) : officiellement
+  recommandées par BETAFPV mais absentes de la commande (section 5) — à acheter séparément avant
+  le premier vol de ces deux cadres.
+- Pack de vis dédié au Pavo Pico II : absent de la commande (section 5).
+- Attribution exacte des 3 canopies « Canopy II for O4 Air Unit » et de la « Canopy for O4 Air
+  Unit » (Green) à un cadre précis — seul le rapprochement par génération de bracket (I vs II) a pu
+  être fait, pas une correspondance certaine par cadre individuel.
