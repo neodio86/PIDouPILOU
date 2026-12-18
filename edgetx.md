@@ -12,108 +12,204 @@ version intégrée **`v3.0.0-rc1`** "Milky Way"). Les autres documents EdgeTX ga
 
 ---
 
-## 1. Architecture de `radio/src/` — les 18 grandes parties
+## 1. Architecture de `radio/src/` — les 18 grandes parties, une par une
 
-Le firmware (`radio/src/`) se répartit en 18 zones fonctionnelles, vérifiées par lecture directe
-du code (pas de supposition sur un nom de dossier).
+Pour chacune des 18 zones : **à quelle fin** elle existe, et **comment** elle fonctionne
+concrètement — vérifié par lecture directe du code (fichiers lus, fonctions tracées), pas par
+déduction sur un nom de dossier.
 
-### 1.1 `boards/` — code partagé par carte électronique
-Dossiers par carte : `rm-h750`, `jumper-h750`, `helloradio-h750`, `senduwing-h750`, `generic_h5`,
-`generic_stm32`, plus `hw_defs/` (62 fichiers JSON de définition matérielle par appareil, déjà
-exploités en détail dans `FAMILLE-EDGETX.md`).
+### 1.1 `boards/` — définitions matérielles par carte
+**À quelle fin :** décrire, une seule fois par carte électronique partagée (pas par appareil
+commercial), tout ce qui est propre au matériel : brochage, bus, puces présentes.
 
-### 1.2 `targets/` — code spécifique à chaque appareil commercialisé
-17 dossiers par appareil/famille (`gx10`, `gx15`, `pa01`, `pl18`, `st16`, `horus`, `tx16smk3`...),
-plus `common/` (code partagé par toutes les cibles) et `simu/` (simulateur PC — permet de compiler
-EdgeTX en exécutable Windows/Linux/Mac sans radio physique, utilisé par EdgeTX Companion).
+**Comment :** les 62 fichiers `hw_defs/*.json` ne sont **pas lus au runtime** — fait vérifié dans
+`cmake/Macros.cmake` (`AddHWGenTarget`) : à la compilation, le script Python
+`util/hw_defs/generate_hw_def.py` charge le JSON, le valide avec un modèle **Pydantic**
+(`HardwareDefinition`), puis le combine à un template **Jinja2** (`util/hw_defs/*.jinja` — il y en
+a 16 : `stm32_adc_inputs`, `stm32_switches`, `hal_keys`, `lua_mixsrc`, `yaml_inputs`, etc.) pour
+**générer du code C/C++** (tables de GPIO, d'entrées ADC, de touches, de sources Lua...). Chaque
+template produit une tranche différente du firmware à partir du même JSON. Résultat : une seule
+définition matérielle par carte alimente simultanément le bas niveau STM32, l'API Lua, le menu de
+réglages et la sérialisation YAML, sans dupliquer l'information.
+
+### 1.2 `targets/` — sélection et code spécifique par appareil commercialisé
+**À quelle fin :** compiler un firmware pour un appareil précis, avec son nom, son icône, sa liste
+de fichiers source et sa configuration matérielle propre (quand elle diffère du reste de la carte).
+
+**Comment :** la variable CMake `TARGET_DIR` (passée via `-DPCB=...` au moment du build, résolue
+par la configuration de la carte) sélectionne le dossier — fait vérifié dans
+`radio/src/CMakeLists.txt` : `include_directories(targets/${TARGET_DIR} ...)` et
+`set(SRC targets/${TARGET_DIR}/${FILE} ${SRC})`. Un seul dossier de cible est jamais compilé à la
+fois (pas de sélection dynamique) : chaque firmware `.bin`/`.uf2` est propre à un appareil. Le
+dossier `simu/` suit la même logique mais cible un exécutable PC plutôt qu'un microcontrôleur.
 
 ### 1.3 `drivers/` — pilotes de puces génériques
-24 fichiers, indépendants de la carte : pilotes IMU (`icm42607C.h`, `sc7u22.h`, `lsm6ds.h`),
-réutilisés tels quels par plusieurs cibles. Différent de `boards/` et `targets/` qui eux
-contiennent le câblage (quelle puce, sur quel bus) propre à chaque appareil.
+**À quelle fin :** fournir, une seule fois, le code qui sait parler à une puce précise (IMU, par
+exemple), indépendamment de la carte sur laquelle elle est montée.
+
+**Comment :** chaque fichier (`icm42607C.h`, `sc7u22.h`, `lsm6ds.h`) expose des fonctions de bas
+niveau (lecture de registre, initialisation) pour une puce. C'est `boards/`/`targets/` qui décide
+**quelle** puce est présente et sur **quel** bus I2C/GPIO (via `hw_defs` → code généré), puis
+`hal/imu.cpp` qui appelle la bonne fonction de `drivers/` au runtime.
 
 ### 1.4 `hal/` — couche d'abstraction matérielle (HAL)
-33 fichiers : interfaces génériques que chaque carte implémente concrètement — `gpio.h`,
-`i2c_driver.h`, `adc_driver.cpp`, `switch_driver.cpp`, `imu.cpp`, `module_port.cpp`,
-`rotary_encoder.h`, `usb_driver.cpp`. `hal/eeprom/` gère le stockage non-volatile des anciennes
-radios sans carte SD.
+**À quelle fin :** permettre au reste du firmware (mixeur, GUI, stockage...) d'appeler une fonction
+générique (« lis l'IMU », « lis un switch ») sans jamais savoir quelle puce ou quelle carte exécute
+réellement l'appel.
 
-**Différence `drivers/` vs `hal/`** : `hal/` définit le contrat ("comment lire un capteur IMU"),
-`drivers/` fournit l'implémentation pour une puce précise, `boards/`/`targets/` branchent cette
-implémentation au bon bus I2C et à la bonne adresse pour l'appareil concerné.
+**Comment :** chaque fichier (`imu.cpp`, `switch_driver.cpp`, `adc_driver.cpp`, `module_port.cpp`)
+définit une interface stable, implémentée différemment par chaque carte. `hal/eeprom/` est la seule
+partie qui sert encore une fonction matérielle directe : le stockage non-volatile des radios sans
+carte SD (ancien format EEPROM).
 
-### 1.5 `gui/` — interface utilisateur, deux familles
-- `gui/128x64`, `gui/212x64` : interface monochrome (anciennes radios à faible résolution).
-- `gui/colorlcd/` : interface couleur moderne, basée sur le moteur graphique **LVGL**
-  (`LvglWrapper.cpp`, `lv_conf.h`), avec ses propres sous-dossiers `model/`, `setup_menus/`,
-  `mainview/`, `libui/`, `controls/`, `layouts/`. C'est le dossier où vit la refonte UI "Milky Way",
-  et celui où se trouve le bug PA01 documenté dans `EDGETX-BUGS.md`.
-- `gui/common/`, `gui/navigation/` : partagés entre les deux familles (dont le nouveau menu rapide
-  à deux niveaux).
+### 1.5 `gui/` — interface utilisateur
+**À quelle fin :** afficher les menus, permettre leur navigation, et refléter l'état du modèle —
+avec deux implémentations radicalement différentes selon l'écran.
+
+**Comment :** le choix entre les deux familles se fait par la macro de compilation `COLORLCD` (une
+cible soit la définit, soit non — jamais les deux). Famille `128x64`/`212x64` : rendu "maison" géré
+manuellement par les menus, navigation au clavier gérée par `gui/navigation/` (avec deux variantes
+de layout de touches, `navigation_9x.cpp` et `navigation_x7.cpp`, selon le modèle de radio).
+Famille `gui/colorlcd/` : construite sur le moteur graphique **LVGL** (`LvglWrapper.cpp`
+l'initialise), avec une couche de widgets maison par-dessus (`libui/` : boutons, dialogues,
+sélecteur de fichiers) ; `model/` contient un écran d'édition par aspect du modèle (courbes,
+mixages, interrupteurs de fonction...) ; pas de dossier `navigation/` équivalent car LVGL gère
+nativement le focus entre widgets. C'est dans `gui/colorlcd/CMakeLists.txt` que vit le bug
+`HARWARE_TOUCH` documenté dans `EDGETX-BUGS.md`.
 
 ### 1.6 `pulses/` — protocoles RF, côté émission
-40 fichiers, un par protocole : `crossfire.cpp`, `ghost.cpp`, `multi.cpp`, `afhds2.cpp`/
-`afhds3.cpp` (Flysky), `dsm2.cpp`/`dsmp.cpp` (Spektrum), `pxx1.cpp`/`pxx2.cpp` (FrSky),
-`sbus.cpp`, `ppm.cpp`. Uniquement la génération de trames protocolaires — confirme la conclusion
-déjà établie (section 8.5 de `FAMILLE-EDGETX.md`) : aucune puce RF n'est nommée ici, c'est la
-jonction logique vers ExpressLRS (via `crossfire.cpp`, protocole CRSF) mais pas le silicium RF
-lui-même (qui vit dans le firmware ExpressLRS séparé).
+**À quelle fin :** transformer les valeurs de canaux calculées par le mixeur en trame électrique
+conforme au protocole attendu par le module RF installé (interne ou externe).
+
+**Comment :** détaillé en profondeur section 4 — un pilote par protocole (`struct
+etx_proto_driver_t`), sélectionné dynamiquement selon la configuration du modèle, appelé depuis
+`pulsesSendChannels()`. Pour ELRS : `CrossfireDriver`, car ELRS implémente le protocole CRSF/TBS
+Crossfire — EdgeTX ne distingue pas les deux à ce niveau.
 
 ### 1.7 `io/` — mise à jour firmware des modules externes et récepteurs
-14 fichiers : `frsky_firmware_update.cpp`, `multi_firmware_update.cpp`, `uf2.cpp`, `stk500.h` —
-flashage d'un module RF externe ou d'un récepteur, distinct du bootloader de la radio elle-même.
+**À quelle fin :** permettre à la radio de reflasher un module RF externe ou un récepteur, **sans
+passer par un ordinateur** — ex: mettre à jour un récepteur ELRS directement depuis la radio.
+
+**Comment :** vérifié dans `io/uf2_flash.cpp` : une classe `UF2FirmwareUpdate` avec une méthode
+`flashFirmware(filename, ...)` — elle lit un fichier `.uf2` depuis la carte SD et le transmet au
+périphérique cible par le port série du module. **Distinct du bootloader de la radio elle-même**
+(section 1.13) : ici, c'est la radio (déjà démarrée, en fonctionnement normal) qui reflashe un
+*autre* appareil, pas elle-même.
 
 ### 1.8 `telemetry/` — décodage de la télémétrie reçue
-36 fichiers, symétrique de `pulses/` côté réception (un fichier par protocole).
+**À quelle fin :** faire remonter, jusqu'à l'affichage et aux alarmes de la radio, les données
+envoyées en retour par le récepteur/drone (RSSI, tension batterie, GPS, etc.).
+
+**Comment :** détaillé section 4 — une interruption UART déclenche `telemetryFrameTrigger_ISR()`,
+qui réveille `_poll_frame()` (`telemetry/telemetry.cpp`), lequel appelle `drv->processFrame` du
+pilote de protocole actif pour décoder la trame brute en valeurs de capteurs.
 
 ### 1.9 `storage/` — modèles et réglages
-Gère la lecture/écriture des modèles. Fait notable : `storage/yaml/` contient un fichier
-`yaml_datastructs_<cible>.cpp` **par appareil ou famille** (gx10, pa01, pl18, pl18u, st16,
-tx16smk3, x9d, x9e, xlite...) — chaque radio a son propre schéma de sérialisation YAML pour ses
-modèles, ce n'est pas un format unique partagé par tous les appareils.
+**À quelle fin :** lire et écrire sur la carte SD la configuration de la radio (`radio.yml`) et
+celle de chaque modèle (un fichier `.yml` par modèle), dans un format YAML lisible et versionnable.
+
+**Comment :** vérifié dans `storage/sdcard_yaml.cpp` et `storage/yaml/` : `yaml_parser.cpp`
+implémente un parseur YAML "maison" (pas de dépendance externe), `yaml_tree_walker.cpp` parcourt
+la structure, et surtout — fait notable confirmé — chaque appareil ou famille a son **propre**
+fichier `yaml_datastructs_<cible>.cpp` décrivant le schéma exact de sérialisation de son modèle de
+données (gx10, pa01, pl18, st16, x9e...). `storageReadRadioSettings()` est la fonction appelée dès
+le démarrage (section 5) pour charger `radio.yml` avant que quoi que ce soit d'autre ne démarre.
 
 ### 1.10 `tasks/` + `tasks.cpp` (racine) — tâches RTOS
-Les tâches réelles sont réparties à deux endroits :
-- `tasks/mixer_task.cpp` : la tâche de calcul du mixage, la plus critique en temps réel.
-- `tasks.cpp` (racine de `radio/src/`) : crée en plus la tâche `menus` (interface) et la tâche
-  `audio`, via l'appel `task_create()` (fonction d'abstraction définie dans `os/`).
+**À quelle fin :** découper le travail du firmware en tâches concurrentes avec des priorités
+différentes, pour que l'interface ne bloque jamais le calcul temps-réel critique (le mixage).
+
+**Comment :** détaillé section 3 et 5 — `tasks/mixer_task.cpp` crée la tâche `mixer` (priorité la
+plus critique), `tasks.cpp` (racine) crée les tâches `menus` et `audio`. Toutes passent par
+`task_create()`, la fonction d'abstraction définie dans `os/`.
 
 ### 1.11 `os/` — abstraction du système d'exploitation temps réel
-Chaque fonction système existe en trois implémentations parallèles, sélectionnées à la
-compilation : `_freertos` (radio réelle), `_native` (simulateur PC), `_nortos` (bootloader, sans
-RTOS) — pour `task_*`, `timer_*`, `time_*`, `sleep_*`, `async_*`.
+**À quelle fin :** permettre au même code firmware de tourner sur trois environnements d'exécution
+très différents sans `#ifdef` dispersés dans toute la base de code.
+
+**Comment :** chaque primitive système (`task_*`, `timer_*`, `time_*`, `sleep_*`, `async_*`) existe
+en trois fichiers séparés — `_freertos` (radio réelle, sur **FreeRTOS**), `_native` (simulateur PC,
+sur les threads natifs de l'OS hôte), `_nortos` (bootloader, sans RTOS, boucle d'attente simple) —
+et seul le fichier correspondant à la cible de compilation est effectivement compilé.
 
 ### 1.12 `lua/` — moteur de scripts utilisateur
-26 fichiers : `interface.cpp` (interpréteur Lua embarqué), `api_general.cpp`/`api_model.cpp`/
-`api_filesystem.cpp` (API exposée aux scripts), `api_colorlcd.cpp`/`api_colorlcd_lvgl.cpp` (API
-graphique), `lua_widget*.cpp` (widgets d'écran d'accueil scriptables).
+**À quelle fin :** permettre à l'utilisateur d'écrire ses propres scripts (widgets d'écran
+d'accueil, télémétrie personnalisée, mixages avancés) sans recompiler le firmware.
 
-### 1.13 `bootloader/` — programme de démarrage, séparé du firmware principal
-9 fichiers, flashé indépendamment du firmware : `boot_dfu.cpp` (mode USB DFU), `boot_uf2.cpp`
-(copie d'un fichier `.uf2` depuis la carte SD), `boot_menu.cpp` (sélection du firmware à démarrer
-s'il y en a plusieurs).
+**Comment :** vérifié dans `lua/interface.cpp` : un interpréteur **Lua** embarqué (bibliothèque
+vendorisée dans `thirdparty/Lua`), avec un allocateur mémoire personnalisé (`custom_allocator.cpp`,
+`ccm_allocator.cpp` — pour utiliser la mémoire CCM du STM32, plus rapide mais limitée) et une API
+C++ exposée aux scripts via `api_general.cpp`/`api_model.cpp`/`api_filesystem.cpp`
+(`luaL_checktype` etc., API Lua C standard). `api_colorlcd.cpp`/`api_colorlcd_lvgl.cpp` exposent en
+plus le dessin à l'écran pour les widgets.
+
+### 1.13 `bootloader/` — programme de démarrage, binaire séparé du firmware principal
+**À quelle fin :** être le **tout premier code exécuté à la mise sous tension**, avant même le
+firmware principal — décider s'il faut démarrer normalement ou rester en mode maintenance
+(reflashage).
+
+**Comment :** vérifié dans `bootloader/boot.cpp`, fonction `bootloaderInitApp()` — exécutée avant
+le `main()` du firmware documenté section 5 : initialise l'alimentation et les touches
+(`pwrInit()`, `keysInit()`), puis teste si une **touche est maintenue au démarrage**
+(`boardBLStartCondition()`) ou si un redémarrage en DFU a été explicitement demandé
+(`abnormalRebootGetCmd() == REBOOT_CMD_DFU`). Si aucun des deux : saute directement vers le
+firmware principal (`jumpTo(APP_START_ADDRESS)`) — le `main()` de la section 5 n'est donc **jamais
+le vrai premier code exécuté sur le matériel réel**, seulement en simulateur. Sinon : reste en
+bootloader et active `boot_dfu.cpp` (USB DFU) ou `boot_uf2.cpp` (lecture d'un `.uf2` depuis la
+carte SD) pour reflasher le firmware lui-même.
 
 ### 1.14 `thirdparty/` — bibliothèques externes vendorisées
-17 bibliothèques : FreeRTOS (RTOS), LVGL (moteur graphique UI couleur), Lua (scripts), FatFs
-(système de fichiers carte SD), lz4 (compression), les HAL STM32 officielles par famille de puce
-(F2/F4/H5/H7/H7RS — seules H7/H7RS concernent la GX10), USB Device Library, uf2, CMSIS/Segger
-(outils bas niveau ARM).
+**À quelle fin :** réutiliser des briques logicielles matures (RTOS, moteur graphique, système de
+fichiers) plutôt que les réécrire, tout en gardant leur code dans le dépôt (vendoring) pour ne
+dépendre d'aucun gestionnaire de paquets externe au moment du build.
+
+**Comment :** chaque bibliothèque est intégrée au système CMake soit par `add_subdirectory()`
+(ex: `thirdparty/printf`, `thirdparty/AccessDenied`, vérifié dans `radio/src/CMakeLists.txt`), soit
+simplement compilée comme source additionnelle dans la cible `firmware`. FreeRTOS fournit
+l'ordonnanceur RTOS (section 1.11), LVGL le moteur graphique (section 1.5), FatFs l'accès à la
+carte SD (section 1.9), Lua l'interpréteur de scripts (section 1.12).
 
 ### 1.15 `tests/` — tests unitaires
-60 fichiers (format Google Test, piloté par `gtests.cpp`), un par protocole/sous-système :
-`crossfire.cpp`, `ghost.cpp`, `frsky.cpp`, `eeprom.cpp`, `keyboard.cpp`, `lcd_480x272.cpp`...
+**À quelle fin :** protéger les protocoles et sous-systèmes critiques (décodage trame, stockage)
+contre les régressions, sans matériel physique.
+
+**Comment :** vérifié dans `tests/CMakeLists.txt` — une cible `gtests-radio` (exécutable
+**Google Test**, `EXCLUDE_FROM_ALL` : **pas construite par défaut**, seulement sur demande
+explicite) liée à `gtests-radio-lib`. Cette cible n'existe que dans un **build simulateur** (sous la
+condition qui inclut aussi `targets/simu`) : les tests tournent sur PC, jamais sur le
+microcontrôleur cible.
 
 ### 1.16 `fonts/` — polices embarquées
-Polices vectorielles (Arimo, Kanit, Nanum, Noto, Roboto, Ubuntu) converties en bitmaps embarqués,
-plus des PNG `extra_*px` pour des glyphes additionnels.
+**À quelle fin :** afficher du texte à l'écran sans dépendre d'un moteur de rendu de police au
+runtime (trop lourd pour un microcontrôleur).
+
+**Comment :** vérifié dans `fonts/CMakeLists.txt` — les polices sont pré-converties en bitmaps
+LVGL (`lv_font_*.c`), et surtout, la **taille de police suit la résolution d'écran** : la variable
+`BITMAPS_DIR` (ex: `320x240`, `800x480`) sélectionne automatiquement un sous-dossier `sml`/`std`/
+`lrg` — une cible à petit écran comme la PA01/GX10 reçoit des polices plus compactes qu'une
+TX16S MK3 à écran 800×480, sans configuration manuelle par appareil.
 
 ### 1.17 `bitmaps/` — images organisées par résolution d'écran
-Sous-dossiers `128x64`, `212x64`, `320x240`, `480x272`, `800x480` — cohérent avec le classement
-multi-résolution déjà établi dans `FAMILLE-EDGETX.md` section 5.
+**À quelle fin :** fournir les icônes et images d'interface à la bonne résolution native pour
+chaque taille d'écran, sans mise à l'échelle au runtime (coûteuse en CPU et en qualité).
+
+**Comment :** vérifié dans `bitmaps/CMakeLists.txt` — une seule ligne,
+`add_subdirectory(${BITMAPS_DIR})` : seul le sous-dossier correspondant à l'écran de la cible
+compilée est inclus, les quatre autres résolutions ne sont même pas vues par le compilateur.
 
 ### 1.18 `translations/` — traductions
-`i18n/` (traduction de l'interface) et `tts/` (synthèse vocale) séparées ; script `translation.py`
-pour la génération automatique.
+**À quelle fin :** afficher l'interface dans la langue du pilote, en limitant la taille du firmware
+sur le matériel réel (mémoire flash restreinte).
+
+**Comment :** vérifié dans `radio/src/CMakeLists.txt` — sur un firmware réel, **une seule langue
+est compilée**, choisie à la configuration du build par la variable `TRANSLATIONS` (ex:
+`-DTRANSLATIONS=FR`), qui déclenche `add_definitions(-DTRANSLATIONS_FR ...)` : changer de langue
+nécessite de reflasher avec une autre valeur. Le **simulateur**, lui, compile `translations/sim/
+lang_*.cpp` pour **toutes** les langues à la fois, pour permettre un changement de langue à la
+volée dans EdgeTX Companion. L'option CMake `ALL_LANGUAGES` permet, quand activée, le même
+changement de langue à la volée sur le firmware réel (au prix d'un firmware plus gros). `i18n/`
+porte les traductions d'interface, `tts/` celles de la synthèse vocale — deux mécanismes séparés
+dans le code.
 
 ---
 
@@ -199,7 +295,12 @@ pleinement opérationnel (écran, mixeur, SD, modules RF) dans un ordre qui gara
 système n'est utilisé avant d'être prêt, et qui peut détecter très tôt une incompatibilité matériel/
 firmware avant d'aller plus loin.
 
-**Comment (tracé dans `edgetx.cpp` et `tasks.cpp`) :**
+**Comment (tracé dans `bootloader/boot.cpp`, `edgetx.cpp` et `tasks.cpp`) :**
+0. **Sur le matériel réel, le premier code exécuté n'est pas le `main()` du firmware mais celui du
+   bootloader** (`bootloader/boot.cpp`, détaillé section 1.13) : il teste une touche maintenue ou
+   une demande explicite de DFU, et s'il n'y en a pas, saute directement vers le firmware
+   (`jumpTo(APP_START_ADDRESS)`) — les étapes suivantes ne concernent donc que ce qui se passe
+   *après* ce saut (ou directement en simulateur, qui n'a pas de bootloader séparé).
 1. `main()` (`edgetx.cpp`) : `boardInit()` (horloges, GPIO, périphériques bas niveau) →
    `modulePortInit()` + `pulsesInit()` (les ports des modules RF sont initialisés **avant tout le
    reste**, y compris avant l'écran) → `initLvgl()` (écrans couleur uniquement) →
@@ -250,3 +351,7 @@ testées sans contrepartie CMake — un autre type de bug échapperait à cette 
 - 2026-12-18 — Ajout de 4 analyses "à quelle fin / comment" : mixeur, chaîne ELRS + retour
   télémétrie, séquence de démarrage, et une nouvelle passe de recherche de bugs (méthode
   systématique sur les variables CMake, résultat négatif documenté).
+- 2026-12-18 — Remplacement de la section 1 (simple liste de fichiers) par un traitement
+  "à quelle fin / comment" vérifié pour chacune des 18 zones (pas seulement celles déjà couvertes
+  en détail) ; correction de la section 5 pour intégrer le bootloader, dont la lecture a révélé
+  qu'il s'exécute réellement avant `main()` sur le matériel, ce qui manquait à la première version.
