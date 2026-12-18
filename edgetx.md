@@ -448,6 +448,94 @@ savoir, quel firmware tourne sur le FC. La table complète des capteurs décodé
   qui s'affiche tel quel dans le capteur "Flight mode" d'EdgeTX — EdgeTX ne traduit ni n'interprète
   ces codes, il les relaie.
 
+### 4.3 Inventaire complet des 38 capteurs CRSF décodés par EdgeTX, classés par rôle
+
+**À quelle fin :** lister **exhaustivement** tous les capteurs que la table `crossfireSensors[]`
+(`telemetry/crossfire.cpp`, lue en entier) peut produire — pas un sous-ensemble choisi, la totalité
+des 38 entrées de l'énumération `CrossfireSensorIndexes` (`telemetry/crossfire.h`), chacune
+vérifiée contre le `case` qui la remplit dans `processCrossfireTelemetryFrame()`.
+
+**Comment — 6 rôles fonctionnels, vérifiés par la trame CRSF d'origine de chaque capteur :**
+
+**A. Qualité de la liaison RF (15 capteurs, tous issus de `LINK_ID`/`LINK_RX_ID`/`LINK_TX_ID`)**
+
+| Capteur | Unité | Détail vérifié |
+|---|---|---|
+| RSSI RX antenne 1 / antenne 2 | dBm | 2 capteurs séparés (diversité d'antenne) |
+| Qualité RX (LQ) | % | taux de paquets reçus avec succès |
+| SNR RX | dB | rapport signal/bruit côté récepteur |
+| Antenne active | brut (0/1) | **+1 si module ELRS** (`crossfireModuleStatus[].isELRS`), sinon valeur brute — ELRS affiche "Antenne 1/2", les autres juste 0/1 |
+| Mode RF | brut | code numérique du mode RF (ex: paquet rate), non traduit en texte par EdgeTX lui-même |
+| Puissance TX (mW) | mW | **valeur codée, pas brute** : un octet 0-8 est relu via la table `power_values[] = {0,10,25,100,500,1000,2000,250,50}` — ce sont les 9 paliers de puissance qu'ELRS connaît |
+| RSSI TX | dBm | côté émetteur (retour du récepteur vers la radio) |
+| Qualité TX (LQ) | % | |
+| SNR TX | dB | |
+| RSSI RX (%) | % | forme alternative en pourcentage (trame `LINK_RX_ID`) |
+| Puissance RF RX | dBm | idem, trame `LINK_RX_ID` |
+| RSSI TX (%) | % | forme alternative, trame `LINK_TX_ID` |
+| Puissance RF TX | dBm | trame `LINK_TX_ID` (différent du "Puissance TX (mW)" ci-dessus, qui vient de `LINK_ID`) |
+| FPS TX | Hz | fréquence de trames effective, `LINK_TX_ID`, valeur ×10 |
+
+**B. Alimentation / batterie (6 capteurs, `BATTERY_ID` + `CELLS_ID`)**
+
+| Capteur | Unité | Détail vérifié |
+|---|---|---|
+| Tension batterie | V (1 décimale) | |
+| Courant | A (1 décimale) | |
+| Capacité consommée | mAh | |
+| Batterie restante | % | |
+| Cellules (tension par cellule) | V (2 décimales) | `CELLS_ID`, jusqu'à 8 cellules, un `sensorID` < 128 sélectionne ce mode |
+| Tableau de tensions (Volt array) | V (2 décimales) | **même trame `CELLS_ID`** que les cellules, mais `sensorID` ≥ 128 bascule le code vers ce mode alternatif — un seul frame CRSF, deux interprétations possibles selon un seuil sur l'octet `sensorID` |
+
+**C. Navigation / position (7 capteurs, `GPS_ID` + `GPS_TIME_ID`)**
+
+| Capteur | Unité | Détail vérifié |
+|---|---|---|
+| Latitude / Longitude | coordonnées GPS | 2 capteurs séparés, unité convertie en `UNIT_GPS` à l'affichage (`crossfireSetDefault()`) |
+| Vitesse sol | km/h (1 décimale) | |
+| Cap | ° (2 décimales) | |
+| Altitude GPS | m | valeur brute **- 1000** (offset de la trame CRSF) |
+| Satellites | brut (nombre) | |
+| Date + heure GPS | date/heure | `GPS_TIME_ID`, trame séparée — produit **deux** `setTelemetryValue()` (date et heure) à partir d'un seul frame, distingués par un octet discriminant (`0xFF` en poids faible pour la date) |
+
+**D. Attitude / état de vol (4 capteurs, `ATTITUDE_ID` + `FLIGHT_MODE_ID`)**
+
+| Capteur | Unité | Détail vérifié |
+|---|---|---|
+| Tangage (pitch) | radians | déclaré précision 3 dans la table, mais **plafonné à 2** décimales à la création automatique du capteur (`crossfireSetDefault()` : `min<uint8_t>(2, sensor.precision)`) |
+| Roulis (roll) | radians | idem |
+| Lacet (yaw) | radians | idem |
+| Mode de vol | texte libre (16 car. max) | relayé tel quel, voir section 4.2 pour le détail Betaflight |
+
+**E. Environnement / performance de vol (5 capteurs)**
+
+| Capteur | Unité | Détail vérifié |
+|---|---|---|
+| Vitesse verticale (vario) | m/s | peut venir de 3 sources différentes selon la longueur de trame : `CF_VARIO_ID` direct, ou dérivée d'un `BARO_ALT_ID` étendu à 5 octets (formule exponentielle TBS, constantes `Kl=100`/`Kr=.026`) ou 6+ octets (format ELRS direct) |
+| Altitude barométrique | m | `BARO_ALT_ID` — deux unités possibles selon le bit de poids fort de la valeur reçue (mètres directs, ou dixièmes de mètre avec offset -10000) |
+| Vitesse air | km/h | `AIRSPEED_ID`, valeur brute en dixièmes convertie par la précision d'affichage |
+| RPM | tr/min | `CF_RPM_ID` — **jusqu'à plusieurs capteurs RPM dans une seule trame**, un `sensorID` + une boucle sur des groupes de 3 octets |
+| Température | °C | `TEMP_ID` — même mécanisme multi-capteurs qu'RPM, groupes de 2 octets |
+
+**F. Pseudo-capteur de secours (1 entrée)**
+
+| Capteur | Unité | Détail vérifié |
+|---|---|---|
+| Unknown | brut | `getCrossfireSensor()` retourne cette entrée (id=0, subId=0) pour tout id/subId CRSF non reconnu par `getCrossfireSensor()` — un capteur générique "ne sais pas interpréter", jamais produit par un `case` de `processCrossfireTelemetryFrame()` lui-même |
+
+**Total vérifié : 15 + 6 + 7 + 4 + 5 + 1 = 38**, exactement le nombre d'entrées de l'énumération
+`CrossfireSensorIndexes` et de la table `crossfireSensors[]` — aucune entrée de l'une n'est restée
+sans correspondance dans l'autre.
+
+**Point de vigilance relevé en vérifiant ligne à ligne** : dans la table source, les deux premières
+entrées GPS (latitude et longitude) partagent le même `subId` déclaré (`0`) — ce qui semble être une
+incohérence si on lit la macro `CS()` isolément. En réalité ce n'est pas un bug : `getCrossfireSensor()`
+n'utilise ce `subId` que pour les capteurs retrouvés par calcul d'offset (`LINK_ID`, `BATTERY_ID`,
+etc.) ; pour `GPS_ID`, c'est `GPS_LATITUDE_INDEX`/`GPS_LONGITUDE_INDEX` qui sont utilisés directement
+comme index dans `processCrossfireTelemetryFrame()`, sans recalcul depuis un `subId` lu dans la
+trame — le `subId` à `0` affiché dans la déclaration de la table n'est donc jamais lu pour ces deux
+entrées précises.
+
 ---
 
 ## 5. Séquence de démarrage (boot) — à quelle fin, et comment
@@ -720,3 +808,13 @@ testées sans contrepartie CMake — un autre type de bug échapperait à cette 
   distinct : Betaflight envoie de la télémétrie CRSF standard, et le texte du capteur « Flight
   mode » est relayé tel quel depuis `crsfFrameFlightMode()` de Betaflight, sans traduction côté
   EdgeTX.
+- 2026-12-18 — Ajout de la section 4.3 : inventaire exhaustif des 38 capteurs de `crossfireSensors[]`
+  (toute l'énumération `CrossfireSensorIndexes`, pas un sous-ensemble), classés en 6 rôles
+  fonctionnels (liaison RF, alimentation, navigation, attitude/état de vol, environnement/
+  performance, pseudo-capteur de secours). Détails vérifiés en relisant chaque `case` de
+  `processCrossfireTelemetryFrame()` un par un : la table de puissance TX à 9 paliers
+  (`power_values[]`), le partage d'une même trame `CELLS_ID` entre cellules et tableau de tensions
+  selon un seuil sur l'octet `sensorID`, le plafonnement de précision des angles d'attitude à 2
+  décimales malgré une déclaration à 3, les 3 sources possibles du vario selon la longueur de
+  trame, et le cas particulier des index GPS latitude/longitude qui n'utilisent jamais le `subId`
+  déclaré à 0 dans la table source.
