@@ -9,6 +9,9 @@ version intégrée **`v3.0.0-rc1`** "Milky Way"). Les autres documents EdgeTX ga
 - `FAMILLE-EDGETX.md` — comparatif matériel entre les 62 appareils supportés (écrans, puces, bugs).
 - **`edgetx.md` (ce fichier)** — explication et simplification du **fonctionnement du code**
   lui-même : architecture interne, rôle de chaque partie, comment les parties s'articulent.
+- `FICHES-EDGETX/` — classeur de fiches synthétiques, une par zone/flux, pour travailler
+  rapidement dans le code (voir `FICHES-EDGETX/00-INDEX.md`). Ce fichier-ci reste la version
+  complète et détaillée ; les fiches en sont un résumé condensé, sans contenu nouveau.
 
 ---
 
