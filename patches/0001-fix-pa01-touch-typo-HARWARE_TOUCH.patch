@@ -1,0 +1,13 @@
+diff --git a/radio/src/gui/colorlcd/CMakeLists.txt b/radio/src/gui/colorlcd/CMakeLists.txt
+index bd91fd4..d81e36c 100644
+--- a/radio/src/gui/colorlcd/CMakeLists.txt
++++ b/radio/src/gui/colorlcd/CMakeLists.txt
+@@ -2,7 +2,7 @@ if(HARDWARE_KEYS)
+   add_definitions(-DHARDWARE_KEYS)
+ endif()
+ 
+-if(HARWARE_TOUCH)
++if(HARDWARE_TOUCH)
+   add_definitions(-DHARDWARE_TOUCH)
+ endif()
+ 
