@@ -37,8 +37,12 @@ d'évaluer les nouveautés avant qu'elles ne soient éventuellement intégrées 
 
 ## Clonage
 
+Depuis le 18/12/2026, ce dépôt est un monorepo (voir `SOURCES-MONOREPO.md`) : les 7 projets
+(edgetx, elrs, betaflight, bluejay, am32, betaflight-configurator, blackbox-log-viewer) sont des
+dossiers ordinaires, plus des submodules Git. Un simple clone suffit :
+
 ```bash
-git clone --branch test --recurse-submodules https://github.com/neodio86/PIDouPILOU.git
+git clone --branch test https://github.com/neodio86/PIDouPILOU.git
 ```
 
 ## Relation avec les autres branches

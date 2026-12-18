@@ -13,9 +13,13 @@ pour l'intégration avec le contrôleur de vol :
 - **Protocole** : communication via **MSP** (MultiWii Serial Protocol) entre le FC et la VTX,
   permettant l'affichage OSD et la configuration à distance, indépendamment du fabricant.
 
-## Sous-modules
+## Dossiers du monorepo
 
-| Dossier | Dépôt | Rôle |
+Depuis le 18/12/2026, ce dépôt est un **monorepo** : les 7 projets ci-dessous ne sont plus des
+sous-modules Git, mais des dossiers ordinaires de ce dépôt, snapshotés à une version précise (voir
+`SOURCES-MONOREPO.md` pour le détail, les remotes `upstream-*` et la procédure de mise à jour).
+
+| Dossier | Dépôt officiel | Rôle |
 |---|---|---|
 | `edgetx` | EdgeTX/edgetx | Firmware radio (Radiomaster GX10) |
 | `elrs` | ExpressLRS/ExpressLRS | Lien radio 2.4GHz / 868MHz |
@@ -25,7 +29,7 @@ pour l'intégration avec le contrôleur de vol :
 | `betaflight-configurator` | betaflight/betaflight-configurator | Outil de configuration Betaflight |
 | `blackbox-log-viewer` | betaflight/blackbox-log-viewer | Analyse des logs de vol |
 
-Clonage avec tous les sous-modules :
+Clonage (un simple clone suffit désormais, plus besoin de `--recurse-submodules`) :
 ```bash
-git clone --recurse-submodules https://github.com/neodio86/Projet.git
+git clone --branch test https://github.com/neodio86/PIDouPILOU.git
 ```

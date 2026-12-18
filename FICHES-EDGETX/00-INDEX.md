@@ -1,7 +1,8 @@
 # Classeur EdgeTX — fiches par zone
 
-Référence de travail rapide, synthétique, pour coder dans le firmware EdgeTX (submodule `edgetx`,
-branche `test`, version `v3.0.0-rc1` "Milky Way"). Chaque fiche condense ce qui est déjà **vérifié
+Référence de travail rapide, synthétique, pour coder dans le firmware EdgeTX (dossier `edgetx/` du
+monorepo PIDouPILOU, ex-submodule — voir `SOURCES-MONOREPO.md` — branche `test`, version
+`v3.0.0-rc1` "Milky Way"). Chaque fiche condense ce qui est déjà **vérifié
 par lecture de code** dans `edgetx.md` (qui reste la version complète, inchangée, avec le détail
 ligne par ligne). En cas de doute sur un point, se reporter à la section d'`edgetx.md` indiquée en
 bas de chaque fiche.

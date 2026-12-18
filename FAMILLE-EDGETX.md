@@ -1,7 +1,7 @@
 # Famille EdgeTX
 
-Analyse basée exclusivement sur le code source du dépôt `edgetx` (submodule, version `v3.0.0-rc1`),
-branche `test`. Sources exactes : `fw.json` (racine), `radio/src/CMakeLists.txt` (routage PCB),
+Analyse basée exclusivement sur le code source du dossier `edgetx/` (monorepo depuis le 18/12/2026,
+ex-submodule — voir `SOURCES-MONOREPO.md`), version `v3.0.0-rc1`, branche `test`. Sources exactes : `fw.json` (racine), `radio/src/CMakeLists.txt` (routage PCB),
 et le `CMakeLists.txt` de chaque dossier cible sous `radio/src/targets/`.
 
 ## 1. Combien d'appareils, combien de familles de code
@@ -472,7 +472,7 @@ bloc de code est purement et simplement exclu de la compilation** — ce qui exp
 rétroactivement, pourquoi aucun fichier pilote tactile (`tp_*.cpp`) n'est nécessaire ni présent dans
 son dossier cible : le code qui l'appellerait n'existe pas dans le binaire final.
 
-→ Dans cette version du dépôt (submodule `edgetx` `v3.0.0-rc1`, branche `test`), **le firmware
+→ Dans cette version du dépôt (dossier `edgetx/` du monorepo, ex-submodule, `v3.0.0-rc1`, branche `test`), **le firmware
 EdgeTX compilé pour la cible PA01 n'active aucun support tactile**, malgré un écran tactile annoncé
 par le fabricant et un bus I2C dédié déclaré dans `hw_defs/pa01.json`. Ce constat est limité à ce
 qui est vérifiable dans le code source de ce dépôt à cette version précise ; il ne préjuge pas

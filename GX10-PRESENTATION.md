@@ -56,7 +56,9 @@ constructeur — non concernée ici, je possède la version Standard.
 
 **Point de vigilance (recoupement officiel + code) :** le firmware ExpressLRS **d'usine** sur la
 puce RF interne est en version 3.6.3 (source officielle constructeur), alors que mon dépôt `dev`
-pointe ExpressLRS en version stable `4.1.0` (et `4.2.0-RC1` sur `test`, via le submodule `elrs`).
+pointe ExpressLRS en version stable `4.1.0` (via le submodule `elrs` de cette branche) et
+`4.2.0-RC1` sur `test` (dossier `elrs/` du monorepo depuis le 18/12/2026, voir
+`SOURCES-MONOREPO.md` — ex-submodule sur cette branche).
 Avant de mettre à jour le récepteur ELRS embarqué, il faudra vérifier la procédure de mise à jour
 spécifique à ce composant interne — la fiche constructeur ne détaille pas cette procédure, il
 faudra se référer à la documentation ExpressLRS elle-même le moment venu.
@@ -607,7 +609,7 @@ modèles, et émet la liaison ELRS reçue ensuite par la Matrix 1S.
 
 - [RadioMaster GX10 Radio Controller](https://radiomasterrc.com/products/gx10-radio-controller) — fiche produit officielle (dimensions, poids, puce RF, firmware d'usine, canaux, antennes, stockage, gimbals, batterie)
 
-### Fichiers du code source du dépôt EdgeTX (submodule `edgetx`, version `v3.0.0-rc1`)
+### Fichiers du code source du dépôt EdgeTX (dossier `edgetx/` du monorepo sur `test`, ex-submodule, version `v3.0.0-rc1` — voir `SOURCES-MONOREPO.md`)
 
 - `radio/src/boards/hw_defs/gx10.json`
 - `radio/src/boards/rm-h750/board.h`

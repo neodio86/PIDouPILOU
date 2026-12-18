@@ -16,7 +16,9 @@ cible `firmware`.
 
 **À savoir pour travailler dedans :**
 - Ne jamais patcher une lib vendorisée directement sans noter le changement quelque part (diff par
-  rapport à l'upstream) — un futur `git submodule update` ou remplacement de version écraserait le
-  patch silencieusement.
+  rapport à l'upstream) — une future mise à jour via `git subtree pull` (voir
+  `SOURCES-MONOREPO.md`) réimporterait la version officielle et écraserait le patch silencieusement
+  (vécu avec le bug `HARWARE_TOUCH` de `EDGETX-BUGS.md`, dont le correctif non commité a été perdu
+  puis retrouvé via un fichier `.patch` conservé séparément lors de la conversion en monorepo).
 
 **Détail complet :** `edgetx.md` section 1.14.

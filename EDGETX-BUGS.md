@@ -1,8 +1,8 @@
 # Bug confirmé — le tactile de la Flysky PA01 n'est jamais activé à la compilation
 
-Analyse code-only, dépôt `edgetx` (submodule), version pinée `v3.0.0-rc1`, branche `test` de
-`PIDouPILOU`. Trouvé en poursuivant l'analyse comparative de `FAMILLE-EDGETX.md`, section 7.1
-(aucun pilote tactile identifiable pour la cible `pa01`).
+Analyse code-only, dossier `edgetx/` (monorepo, ex-submodule — voir `SOURCES-MONOREPO.md`), version
+snapshotée `v3.0.0-rc1`, branche `test` de `PIDouPILOU`. Trouvé en poursuivant l'analyse comparative
+de `FAMILLE-EDGETX.md`, section 7.1 (aucun pilote tactile identifiable pour la cible `pa01`).
 
 ## Localisation
 
@@ -58,38 +58,35 @@ Une seule ligne, dans `radio/src/gui/colorlcd/CMakeLists.txt` :
 +if(HARDWARE_TOUCH)
 ```
 
-Patch appliqué localement dans le submodule `edgetx` de cet environnement, et sauvegardé dans ce
-dépôt sous [`patches/0001-fix-pa01-touch-typo-HARWARE_TOUCH.patch`](patches/0001-fix-pa01-touch-typo-HARWARE_TOUCH.patch).
+Patch initialement appliqué localement dans le submodule `edgetx` de cet environnement (non
+commité), et sauvegardé par précaution dans ce dépôt sous
+[`patches/0001-fix-pa01-touch-typo-HARWARE_TOUCH.patch`](patches/0001-fix-pa01-touch-typo-HARWARE_TOUCH.patch).
 
-## Statut : correction différée, pas encore intégrée au submodule
+## Statut : correctif intégré directement dans le monorepo (18/12/2026)
 
-**Décision du 18/12/2026 : le rattachement du correctif au submodule (fork + repointage) est
-reporté à plus tard, à la demande explicite.** Ce qui suit documente l'état technique à date, pour
-reprise ultérieure.
+**Mise à jour du 18/12/2026, suite à la conversion de PIDouPILOU en monorepo** (voir
+`SOURCES-MONOREPO.md`) : `edgetx/` n'est plus un submodule Git pointant sur un dépôt externe, c'est
+un dossier ordinaire de ce dépôt. Le correctif a donc été **réappliqué et commité directement**
+dans `edgetx/radio/src/gui/colorlcd/CMakeLists.txt` — plus besoin de fork ni de patch séparé pour le
+faire vivre : c'est un fichier normal de `PIDouPILOU`, modifiable comme n'importe quel autre.
 
-Le submodule `edgetx` de ce projet pointe sur le dépôt officiel `https://github.com/EdgeTX/edgetx.git`
-(checkout détaché sur un commit précis), auquel ce compte n'a pas de droit d'écriture. Deux tentatives
-de créer un fork GitHub (`EdgeTX/edgetx` → `neodio86/edgetx`) pour y pousser ce correctif ont été
-bloquées, pour deux raisons différentes :
-1. Un contrôle de sécurité automatique côté assistant (action classée comme création de ressource
-   externe potentiellement non désirée) — celui-ci se relève sur demande explicite renouvelée.
-2. Une politique du proxy réseau de cette session, qui refuse toute écriture générique sur l'API
-   GitHub en dehors des dépôts déjà explicitement attachés — celle-ci ne se relève pas en retentant.
+**Point de vigilance identifié pendant l'opération** : la conversion en monorepo (`git submodule
+deinit -f`, qui vide le répertoire de travail du submodule, suivi d'un `git subtree add` qui
+re-télécharge la version pinnée depuis le dépôt officiel) a **effacé** la version du fichier déjà
+corrigée dans l'environnement de travail — puisque ce correctif n'avait jamais été commité nulle
+part ailleurs que sous forme de patch autonome. Sans ce fichier `.patch` conservé séparément, le
+correctif aurait été perdu silencieusement. Il a été retrouvé et réappliqué à partir de ce fichier
+avant le commit final de la conversion.
 
-En conséquence, à ce stade :
-- Le correctif existe **localement**, appliqué dans le fichier de travail du submodule dans cet
-  environnement (non commité dans l'historique du submodule, puisque ce commit ne pourrait de toute
-  façon pas être poussé vers `EdgeTX/edgetx`, ni être résolu par un clone frais de ce projet).
-- Il est **documenté et conservé durablement** dans ce dépôt (`PIDouPILOU`, branche `test`) sous
-  forme de patch autonome, applicable manuellement sur n'importe quel clone du submodule.
-- **Prochaine étape, quand on y reviendra** : créer le fork `neodio86/edgetx` via l'interface web
-  GitHub (un clic sur "Fork" depuis `github.com/EdgeTX/edgetx`), puis demander la suite — le
-  correctif sera poussé dans ce fork et le submodule de `PIDouPILOU` sera repointé dessus, sans
-  aucune proposition vers le dépôt amont `EdgeTX/edgetx`.
+Le fichier `.patch` est conservé dans `patches/` à titre d'archive/traçabilité, mais n'est plus la
+source de vérité : celle-ci est maintenant directement le fichier dans `edgetx/`.
 
-## Pour appliquer le correctif sur un autre clone
+## Pour appliquer le correctif sur un autre clone (si jamais edgetx/ était re-synchronisé depuis l'amont)
+
+Une future mise à jour d'`edgetx/` via `git subtree pull` (voir `SOURCES-MONOREPO.md`) réimporterait
+la version officielle du fichier, donc sans ce correctif (le bug n'est pas corrigé en amont). Après
+une telle mise à jour, réappliquer :
 
 ```bash
-cd edgetx   # le submodule
-git apply ../patches/0001-fix-pa01-touch-typo-HARWARE_TOUCH.patch
+git apply patches/0001-fix-pa01-touch-typo-HARWARE_TOUCH.patch
 ```

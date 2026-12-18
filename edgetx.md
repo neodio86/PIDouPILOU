@@ -1,7 +1,8 @@
 # EdgeTX — explications et simplifications du code
 
 Ce fichier est la destination unique, à partir de maintenant, de toute explication ou
-simplification du code source du firmware EdgeTX (submodule `edgetx`, branche `test`,
+simplification du code source du firmware EdgeTX (dossier `edgetx/`, monorepo depuis le
+18/12/2026 — ex-submodule, voir `SOURCES-MONOREPO.md` — branche `test`,
 version intégrée **`v3.0.0-rc1`** "Milky Way"). Les autres documents EdgeTX gardent leur rôle propre :
 
 - `EDGETX-ANALYSE.md` — vue d'ensemble du dépôt (tailles, grandes fonctions).
