@@ -1,0 +1,21 @@
+[submodule "edgetx"]
+	path = edgetx
+	url = https://github.com/EdgeTX/edgetx.git
+[submodule "elrs"]
+	path = elrs
+	url = https://github.com/ExpressLRS/ExpressLRS.git
+[submodule "betaflight"]
+	path = betaflight
+	url = https://github.com/betaflight/betaflight.git
+[submodule "bluejay"]
+	path = bluejay
+	url = https://github.com/bird-sanctuary/bluejay.git
+[submodule "am32"]
+	path = am32
+	url = https://github.com/am32-firmware/AM32.git
+[submodule "betaflight-configurator"]
+	path = betaflight-configurator
+	url = https://github.com/betaflight/betaflight-configurator.git
+[submodule "blackbox-log-viewer"]
+	path = blackbox-log-viewer
+	url = https://github.com/betaflight/blackbox-log-viewer.git
