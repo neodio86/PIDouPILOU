@@ -3,7 +3,9 @@
 Version analysée : **`v3.0.0-rc1`** ("Milky Way"), telle qu'intégrée sur la branche `test`.
 
 Ce document complète `EDGETX-ANALYSE.md` (vue d'ensemble) en détaillant **chaque sous-dossier**
-du dépôt, son rôle, et ce qu'il représente pour mon usage (Radiomaster GX10).
+du dépôt, son rôle, et ce qu'il représente pour mon usage (Radiomaster GX10). Pour le
+fonctionnement interne détaillé du code (mécanismes tracés, "à quelle fin / comment"), voir
+`edgetx.md` — ce document-ci reste au niveau de l'arbre et de la pertinence pour mon setup.
 
 ---
 
@@ -43,9 +45,13 @@ firmware, l'outillage desktop, la documentation et le CI. Rien de superflu à ce
 | `rm-h750` | **Radiomaster, cartes H750** — c'est ici que ma GX10 (STM32 H7) est prise en charge |
 | `jumper-h750` | Cartes Jumper équivalentes |
 | `helloradio-h750`, `senduwing-h750` | Autres fabricants sur la même famille de puce |
-| `hw_defs` | Fichiers de définition matérielle (YAML/JSON) par modèle précis de radio |
+| `hw_defs` | Fichiers de définition matérielle (JSON, 62 fichiers) par modèle précis de radio |
 
 **Commentaire :** ma GX10 dépend directement de `rm-h750/` et de sa définition dans `hw_defs`.
+**Précision vérifiée** : ces JSON ne sont pas lus au démarrage de la radio — ils sont transformés
+en code C/C++ **à la compilation** par un script Python (`radio/util/hw_defs/generate_hw_def.py`,
+validation Pydantic + templates Jinja2), qui génère séparément les tables GPIO/ADC/touches bas
+niveau, l'API Lua et le schéma de sérialisation YAML à partir du même fichier `gx10.json`.
 
 ### 2.2 `radio/src/gui/` — interfaces utilisateur
 
@@ -80,22 +86,26 @@ un moteur graphique moderne, plutôt qu'un rendu "maison" comme sur les ancienne
 
 | Dossier | Définition |
 |---|---|
-| `drivers/` | Pilotes matériels (capteurs, périphériques) |
-| `hal/` | Couche d'abstraction matérielle |
-| `io/` | Gestion des entrées/sorties (ports, câblage) |
-| `pulses/` | Génération des protocoles radio (y compris la logique bas niveau pour ELRS) |
-| `storage/` | Lecture/écriture des modèles et réglages |
-| `tasks/` | Tâches RTOS (découpage du travail en threads temps réel) |
-| `telemetry/` | Réception et traitement des données de télémétrie (essentiel avec ELRS) |
-| `targets/` | Fichiers de build par cible précise |
-| `tests/` | Tests unitaires du firmware |
-| `translations/` | Traductions de l'interface (12 fichiers/dossiers, dont `i18n/`) |
-| `bootloader/` | Code du bootloader (démarrage et flashage) |
-| `fonts/`, `bitmaps/` | Ressources graphiques embarquées |
-| `os/` | Abstraction du système d'exploitation temps réel |
+| `drivers/` | Pilotes de puces génériques (IMU, tactile...), indépendants de la carte |
+| `hal/` | Couche d'abstraction matérielle — le contrat générique que `drivers/`+`boards/` implémentent |
+| `io/` | Mise à jour firmware d'un module RF externe ou d'un récepteur **depuis la radio** (`.uf2` via SD) |
+| `pulses/` | Génération des trames protocolaires RF, émission (un pilote par protocole) |
+| `storage/` | Lecture/écriture des modèles et réglages — parseur YAML "maison", un schéma par appareil |
+| `tasks/` | La tâche RTOS du mixeur (`mixer_task.cpp`) ; les tâches `menus`/`audio` sont créées par `tasks.cpp` à la racine de `radio/src/` |
+| `telemetry/` | Décodage de la télémétrie reçue — symétrique de `pulses/` côté réception |
+| `targets/` | Code spécifique par appareil, sélectionné à la compilation (`TARGET_DIR`) — un seul compilé à la fois |
+| `tests/` | Tests unitaires (Google Test) — build simulateur PC uniquement, pas construits par défaut |
+| `translations/` | Une seule langue compilée sur le vrai matériel (variable `TRANSLATIONS`) ; toutes compilées en simulateur |
+| `bootloader/` | **Binaire séparé**, exécuté *avant* le firmware principal — décide de démarrer normalement ou de rester en mode reflashage (touche maintenue / DFU demandé) |
+| `fonts/`, `bitmaps/` | Ressources graphiques embarquées — sélectionnées automatiquement selon la résolution d'écran de la cible |
+| `os/` | Abstraction RTOS en triple implémentation (`_freertos` radio réelle, `_native` simulateur, `_nortos` bootloader) |
+| `lua/` | Moteur de scripts utilisateur (widgets, télémétrie perso) — exécution sandboxée via `lua_pcall()` |
 
-**Point notable pour mon setup :** `pulses/` et `telemetry/` sont les dossiers qui gèrent
-directement l'interaction avec ExpressLRS — c'est la jonction entre EdgeTX et ELRS dans mon stack.
+**Point notable pour mon setup, précisé** : `pulses/` et `telemetry/` ne contiennent **aucune
+logique spécifique à ExpressLRS** — fait vérifié par lecture du code. EdgeTX sélectionne le pilote
+`CrossfireDriver` (protocole **CRSF**), et ELRS est pris en charge uniquement parce que son propre
+firmware **implémente ce protocole CRSF** côté module/récepteur. La jonction avec mon stack ELRS se
+fait donc au niveau du protocole, pas d'un driver "ELRS" qui n'existe pas dans EdgeTX.
 
 ---
 
@@ -160,7 +170,8 @@ spécifiquement destiné à ma GX10.
 | `radio/src/boards/rm-h750/` | ✅ Directement utilisé (carte de ma radio) |
 | `radio/src/gui/colorlcd/` | ✅ Directement utilisé (écran couleur, nouvelle UI testée) |
 | `radio/src/thirdparty/STM32H7xx_HAL_Driver` | ✅ Pilote de mon MCU |
-| `radio/src/pulses/`, `radio/src/telemetry/` | ✅ Jonction avec ExpressLRS |
+| `radio/src/pulses/`, `radio/src/telemetry/` | ✅ Jonction avec ELRS via le protocole CRSF (`CrossfireDriver`), pas de driver "ELRS" dédié |
+| `radio/src/bootloader/` | ✅ Premier code exécuté à la mise sous tension, avant le firmware |
 | `tools/build-radiomaster.py` | ✅ Script de build pour ma radio |
 | `companion/` (ensemble) | ⚠️ Non utilisé dans mon flux actuel |
 | `radio/src/gui/128x64`, `212x64` | ❌ Écrans monochromes, non concernés |
