@@ -536,6 +536,27 @@ comme index dans `processCrossfireTelemetryFrame()`, sans recalcul depuis un `su
 trame — le `subId` à `0` affiché dans la déclaration de la table n'est donc jamais lu pour ces deux
 entrées précises.
 
+**Absence confirmée de capteur VTX en CRSF/ELRS.** Recherche exhaustive (zéro occurrence du mot
+« vtx », insensible à la casse) dans `telemetry/crossfire.h`, `telemetry/crossfire.cpp`,
+`pulses/crossfire.cpp`, `elrs/src/lua/elrs.lua` et `betaflight/src/main/telemetry/crsf.c` : **aucun
+des 38 capteurs ci-dessus ne concerne le VTX**, et aucun n'en existe nulle part ailleurs dans la
+chaîne CRSF de ce monorepo. Deux constats qui expliquent pourquoi :
+
+- EdgeTX possède bel et bien des capteurs VTX, mais dans un **protocole totalement différent, Ghost**
+  (`telemetry/ghost.h`/`ghost.cpp`, protocole FrSky Ghost, sans rapport avec Crossfire/ELRS) :
+  4 capteurs décodés d'une seule trame `GHST_DL_VTX_STAT` (0x22) — `VFrq` (fréquence VTX, MHz, brut,
+  `GHOST_ID_VTX_FREQ` 0x0008), `VPwr` (puissance VTX, mW, brut, `GHOST_ID_VTX_POWER` 0x0009), `VChn`
+  (canal VTX, brut, plafonné à 8 via `min<uint8_t>(frame[7], 8)`, `GHOST_ID_VTX_CHAN` 0x000A), `VBan`
+  (bande VTX, texte, converti depuis un enum `GhstVtxBand` via la table `ghstVtxBandName[]` =
+  `{"- - -", "IRC", "Race", "BandE", "BandB", "BandA"}`, `GHOST_ID_VTX_BAND` 0x000B).
+- Pour ELRS (notre chaîne CRSF), le VTX n'est **jamais remonté en télémétrie** — il apparaît côté
+  **configuration** uniquement, comme un nœud du menu Lua générique déjà documenté en 4.1 (même
+  mécanisme à 6 commandes `0x2X`) : le fichier de mock de test du menu ELRS (`elrsmock.lua`) contient
+  une entrée `{name='VTX Administrator', id=8, type=11}` avec un enfant `{name='Send VTx', id=13,
+  type=13, parent=8}` — un sous-menu de réglage (bande/canal/puissance à **envoyer** vers le module),
+  pas une valeur de capteur renvoyée vers la radio. Betaflight, de son côté, ne transmet pas non plus
+  d'information VTX via sa télémétrie CRSF (`crsf.c`, zéro occurrence).
+
 ---
 
 ## 5. Séquence de démarrage (boot) — à quelle fin, et comment
@@ -818,3 +839,9 @@ testées sans contrepartie CMake — un autre type de bug échapperait à cette 
   décimales malgré une déclaration à 3, les 3 sources possibles du vario selon la longueur de
   trame, et le cas particulier des index GPS latitude/longitude qui n'utilisent jamais le `subId`
   déclaré à 0 dans la table source.
+- 2026-12-18 — Complément à la section 4.3 : confirmation par recherche exhaustive qu'aucun des 38
+  capteurs CRSF/ELRS n'est un capteur VTX (zéro occurrence vérifiée dans tout le code CRSF). EdgeTX
+  a bien 4 capteurs VTX, mais dans le protocole Ghost (distinct de Crossfire) : VFrq, VPwr, VChn,
+  VBan, décodés d'une trame `GHST_DL_VTX_STAT`. Pour ELRS, le VTX n'est pas de la télémétrie mais un
+  sous-menu de configuration générique ("VTX Administrator") dans le menu Lua dynamique. Betaflight
+  ne transmet pas non plus de VTX via sa télémétrie CRSF.
