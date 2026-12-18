@@ -533,7 +533,37 @@ la cible `gx10` (`radio/src/targets/gx10/CMakeLists.txt`).
 | **Segger (SystemView)** | Traçage/diagnostic temps réel de FreeRTOS (optionnel, debug) | Activé seulement si l'option de trace est choisie à la compilation |
 | **uf2** | Format de mise à jour firmware par clé USB (drag-and-drop) | `FIRMWARE_FORMAT_UF2 YES` dans le CMakeLists de la cible gx10 |
 
-### 8.3 Lecture d'ensemble : les 3 couches du firmware GX10
+### 8.3 Modules radio (protocoles RF internes/externes) → pilotes et bibliothèques
+
+Les baies de modules (section 6.7) ne sont que le **transport physique** (USART6 / USART2+TIM5).
+Au-dessus, chaque protocole RF a son propre fichier d'implémentation dans `radio/src/pulses/`,
+avec son pendant télémétrie dans `radio/src/telemetry/` :
+
+| Protocole | Fichier protocole | Fichier télémétrie | Taille | Utilisé par |
+|---|---|---|---|---|
+| **Crossfire (CRSF)** | `pulses/crossfire.cpp` | `telemetry/crossfire.cpp` | 486 + 452 lignes | **ELRS** (ExpressLRS parle CRSF) |
+| PXX1 | `pulses/pxx1.cpp` | `telemetry/` (via `pxx.cpp`) | 424 lignes | Modules FrSky D16/D8 |
+| PXX2 | `pulses/pxx2.cpp` (+ `pxx2_ota.cpp`) | idem | 646 lignes | Modules FrSky Access |
+| Ghost | `pulses/ghost.cpp` | — | 264 lignes | Modules ImmersionRC Ghost |
+| AFHDS3 | `pulses/afhds3.cpp` (+ `afhds3_transport.cpp`) | — | 1332 lignes | Modules FlySky |
+| Multiprotocole (Multi) | `pulses/multi.cpp` | `telemetry/multi.cpp` | 506 lignes | Module DIY Multiprotocol-TX |
+
+Tous s'appuient sur une **couche d'abstraction commune** :
+- `hal/module_port.cpp` / `module_port.h` — représente une "prise" logique (interne/externe/trainer) indépendamment du protocole branché dessus
+- `hal/module_driver.h` — interface générique que chaque protocole implémente
+- `mixer_scheduler.cpp` (commun) — cadence l'envoi des trames au rythme du mixeur
+- `targets/common/arm/stm32/stm32_pulse_driver.cpp` et `stm32_softserial_driver.cpp` — génération bas niveau des signaux (impulsions ou série) sur les broches des baies
+
+**Point d'architecture clé pour votre projet** : EdgeTX n'implémente que le **côté radio (TX)** du
+protocole CRSF — l'envoi des canaux et la réception de la télémétrie. Le véritable firmware RF
+(modulation LoRa, gestion du lien 2,4/868 MHz) tourne **sur le module lui-même** (la puce LR1121),
+dans un projet totalement séparé : c'est exactement pourquoi **ExpressLRS/ExpressLRS** est un
+sous-module distinct dans votre dépôt, et non une partie du code EdgeTX. Le constat est identique
+pour `multi.cpp`, qui dialogue avec le firmware **DIY-Multiprotocol-TX-Module**
+(`github.com/pascallanger/DIY-Multiprotocol-TX-Module`, cité en commentaire dans le code), un
+projet tiers également indépendant.
+
+### 8.4 Lecture d'ensemble : les 3 couches du firmware GX10
 
 ```
 ┌─────────────────────────────────────────────┐
