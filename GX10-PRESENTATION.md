@@ -389,7 +389,96 @@ Module **Bluetooth** : commande séparée, `BLUETOOTH_MODULE_ON/OFF()` pilote un
 
 ---
 
-## 7. Place dans mon stack FPV
+## 7. Dépendances et voisinage (code source et matériel)
+
+Sources complémentaires : `radio/src/targets/gx10/CMakeLists.txt`, `radio/src/CMakeLists.txt`,
+contenu du dossier `radio/src/boards/rm-h750/`, `radio/src/boards/rm-h750/board.cpp` (IMU).
+
+### 7.1 Famille matérielle directe — même carte (`BOARD rm-h750`)
+
+Ces radios partagent **exactement les mêmes pilotes bas niveau** (fichier pour fichier :
+`board.cpp`, `lcd_driver_320.cpp`, `backlight_driver.cpp`, `haptic_driver.cpp`,
+`extflash_driver.cpp`, `usb_charger_driver.cpp`, pilotes IMU) :
+
+| Radio | Cible EdgeTX |
+|---|---|
+| **Radiomaster GX10** | `gx10` |
+| Radiomaster GX15 | `gx15` |
+| Radiomaster TX15 | `tx15` |
+| Radiomaster TX16S Mk3 | `tx16smk3` |
+
+→ Conséquence directe : une mise à jour ou un bug dans ces fichiers partagés affecte les 4 radios
+en même temps. Les informations trouvées sur la TX15 (partage du câblage audio TAS2505,
+notamment) s'appliquent donc aussi techniquement à la GX10.
+
+### 7.2 Famille d'interface — même GUI (`GUI_DIR colorlcd`)
+
+Un cercle plus large de radios qui partagent **le code d'interface graphique** (`gui/colorlcd/`)
+sans forcément partager la carte matérielle : c14, gx10, gx15, h17, horus (X10/X12), pa01, pl18,
+st16, stm32h7s78-dk, t15h7, t15pro, t18h7, t22, tx15, tx16smk3.
+
+### 7.3 Voisinage le plus proche — même résolution d'écran exacte (320×240, bitmaps dédiés)
+
+Seule la **Jumper PA01** partage exactement les mêmes assets graphiques 320×240 que la GX10
+(`BITMAPS_DIR 320x240`) — un voisinage plus étroit que le simple partage d'interface colorlcd.
+
+### 7.4 Héritage de code historique
+
+Le build définit à la fois `-DPCBGX10` **et** `-DPCBHORUS` : la GX10, bien que matériellement
+une plateforme entièrement différente (STM32H750, nouvel écran), hérite du code de la lignée
+**Horus (X10/X12)** côté logique applicative — une dépendance historique invisible dans le
+matériel mais réelle dans le code.
+
+### 7.5 Dépendances logicielles bas niveau communes à (presque) toutes les cibles STM32
+
+Les fichiers suivants (`targets/common/arm/stm32/`) ne sont pas spécifiques à la GX10 : ils sont
+mutualisés entre un grand nombre de radios STM32 d'EdgeTX — `abnormal_reboot.cpp`,
+`delays_driver.cpp`, `dma2d.cpp`, `flash_driver.cpp`, `pwr_driver.cpp`,
+`rotary_encoder_driver.cpp`, `rtc_driver.cpp`, `watchdog_driver.cpp`, `heartbeat_driver.cpp`,
+`mixer_scheduler_driver.cpp`, `module_timer_driver.cpp`, `stm32_pulse_driver.cpp`,
+`stm32_softserial_driver.cpp`, `stm32_qspi.cpp`, `stm32_i2s.cpp`, `stm32_switch_driver.cpp`,
+`stm32_rgbleds.cpp`, `trainer_driver.cpp`.
+
+### 7.6 Dépendance matérielle réelle : détection dynamique de l'IMU
+
+Le code ne suppose pas une seule puce IMU : au démarrage, il **teste successivement deux adresses
+I2C sur le même bus I2C_B1**, dans cet ordre de priorité :
+
+1. `ICM42607-C` (TDK InvenSense, 2 adresses possibles testées)
+2. `SC7U22` (puce de secours, 2 adresses possibles testées)
+
+→ Autrement dit, **le composant IMU physiquement présent dans votre GX10 peut varier selon le lot
+de fabrication** : le firmware s'adapte automatiquement à celui qui répond réellement sur le bus,
+sans que cela change l'adresse `0x6A` documentée dans `gx10.json`.
+
+### 7.7 Dépendances au niveau protocole RF (module interne)
+
+La configuration CMake active, en plus de CRSF/ELRS (votre usage réel), le support d'autres
+protocoles pour le module interne : `PXX1` et `PXX2` (FrSky), `AFHDS3` (FlySky), `GHOST`, et
+`MULTIMODULE` (firmware DIY Multiprotocole). `DEFAULT_INTERNAL_MODULE` est bien réglé sur
+`CROSSFIRE` (base du protocole ELRS), mais ce n'est qu'une option parmi d'autres déjà compilées
+dans le firmware — utile si vous changez un jour de module RF interne.
+
+### 7.8 Voisinage au niveau bus/DMA (ressources partagées)
+
+| Ressource physique | Partagée entre | Implication |
+|---|---|---|
+| **DMA2 Stream 6** | `EXTMODULE_USART_TX_DMA_STREAM` **et** `EXTMODULE_TIMER_DMA_STREAM` | Le module externe ne peut utiliser qu'**un seul mode à la fois** (série USART *ou* impulsions par timer), jamais les deux simultanément — cohérent avec le fonctionnement réel d'un module RF (un seul protocole actif à la fois) |
+| **Broche PA.02** | Alternate functions `TIM2_CH3` / `TIM5_CH3` (utilisé) / `TIM15_CH1` | Cette broche physique est mutualisée entre 3 périphériques timer différents au niveau silicium ; seule `TIM5_CH3` est sélectionnée pour le module externe sur la GX10 |
+
+### 7.9 Ce que ce voisinage signifie concrètement pour votre projet
+
+- Toute analyse ou bug trouvé sur le **câblage audio ou les pilotes bas niveau de la TX15**
+  s'applique directement à votre GX10 (même fichier source).
+- Si un futur module interne alternatif (PXX2, Ghost…) vous intéresse, le support est **déjà
+  compilé** dans le firmware — pas besoin de recompiler avec de nouvelles options.
+- Le bus I2C de l'IMU est robuste aux variations de production (deux puces possibles détectées
+  automatiquement), ce qui est une donnée utile si vous deviez un jour diagnostiquer un problème
+  d'IMU qui semble "différent" d'un exemplaire GX10 à l'autre.
+
+---
+
+## 8. Place dans mon stack FPV
 
 ```
 GX10 (EdgeTX + ELRS interne)
@@ -406,7 +495,7 @@ modèles, et émet la liaison ELRS reçue ensuite par la Matrix 1S.
 
 ---
 
-## 8. Sources
+## 9. Sources
 
 - Fichiers du code source EdgeTX (submodule `edgetx`, version `v3.0.0-rc1`) : `radio/src/boards/hw_defs/gx10.json`, `radio/src/boards/rm-h750/board.h`, `radio/src/targets/gx10/hal.h`
 - [Review complète RadioMaster GX10 — Oscar Liang](https://oscarliang.com/radiomaster-gx10/)
