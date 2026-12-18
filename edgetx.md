@@ -359,8 +359,24 @@ firmware avant d'aller plus loin.
    `checkValidMCU()` → **`IS_FIRMWARE_COMPATIBLE_WITH_BOARD()`** : si ce firmware a été compilé pour
    une autre révision de carte, écran d'erreur fatale immédiat (`STR_WRONG_PCBREV`) — avant même de
    lancer les tâches RTOS.
-2. `tasksStart()` (`tasks.cpp`) crée les tâches RTOS : `menus` (interface) et `audio` (si `AUDIO`).
-   Le mixeur n'est **pas** créé ici directement.
+2. `tasksStart()` (`tasks.cpp`) — **plus d'étapes ici que ce qui avait été dit précédemment** :
+   a. Crée le mutex audio, initialise les files de télémétrie (si `LUA`), démarre le CLI (hors
+      simulateur).
+   b. Démarre un **minuteur logiciel de 10 ms** (`timer10msStart()`) qui appelle `per10ms()` en
+      boucle — ce minuteur tourne **avant même qu'aucune tâche ne soit créée**. `per10ms()` est le
+      tic d'horloge global du firmware : il incrémente `g_tmr10ms` (le compteur lu par
+      `get_tmr10ms()`, utilisé partout — y compris par le mixeur, section 3), décrémente les
+      compteurs de minuterie (rétroéclairage, trims), fait avancer l'horloge RTC et **sonde les
+      touches** (`keysPollingCycle()`). En simulateur avec écran couleur, un second minuteur de
+      1 ms fait aussi avancer le tic d'animation LVGL (`lv_tick_inc(1)`).
+   c. Crée les tâches RTOS `menus` et `audio` (si `AUDIO`) — mais elles ne tournent pas encore : une
+      tâche FreeRTOS créée n'est exécutée qu'une fois l'ordonnanceur démarré.
+   d. **`RTOS_START()`** — c'est l'instruction qui démarre réellement l'ordonnanceur FreeRTOS et lui
+      cède la main : avant cet appel, le firmware tourne encore sur la pile d'exécution initiale à
+      une seule tâche ; après, c'est le planificateur RTOS qui décide quelle tâche s'exécute. Cet
+      appel ne retourne jamais sur le matériel réel.
+   Le mixeur n'est **pas** créé ici directement — il l'est plus tard, depuis la tâche `menus`
+   (point 4 ci-dessous).
 3. La tâche `menus` (`menusTask()`) exécute d'abord **`edgeTxInit()`** (`edgetx.cpp`), en détail
    complet (version précédente de ce document simplifiait cette étape — corrigé ici) :
    a. Écran d'erreur fatale si pas de carte SD (écrans couleur uniquement à ce stade).
@@ -392,9 +408,24 @@ firmware avant d'aller plus loin.
       prendre du temps sans risquer un reset intempestif.
 4. **Seulement après `edgeTxInit()` terminé**, `menusTask()` appelle **`mixerTaskInit()`** — le
    mixeur (section 3) démarre donc après que les réglages radio et les modèles sont chargés et que
-   l'émission RF a déjà commencé, jamais avant.
-5. `menusTask()` entre ensuite dans sa boucle (`perMain()` toutes les ~50 ms) : gestion USB,
-   surveillance batterie, rafraîchissement d'interface (`guiMain()`), verrouillage des touches, etc.
+   l'émission RF a déjà commencé, jamais avant. En simulateur, un drapeau `simuInitDone` est levé
+   juste après. Si écran couleur + redémarrage après crash (`UNEXPECTED_SHUTDOWN()`), un écran
+   "mode urgence" (`STR_EMERGENCY_MODE`) est affiché **à ce stade**, après que le modèle a déjà été
+   restauré depuis la RAM (point 3.f).
+5. **Boucle principale de `menusTask()`**, tant que `pwrCheck() != e_power_off` (ou, sur les cibles
+   à bouton d'alimentation physique géré par logiciel — `PWR_BUTTON_PRESS` — une petite machine à
+   états qui distingue un appui en cours d'un vrai arrêt) : appelle `perMain()` à **chaque tick**,
+   puis `sleep_until(&next_tick, 50)` — un sommeil qui compense la durée déjà écoulée pour garder
+   un vrai rythme de 50 ms, pas un simple `sleep(50)` qui dériverait. `perMain()` lui-même gère USB,
+   batterie, rafraîchissement d'interface (`guiMain()`), verrouillage des touches, etc.
+6. **Extinction** : dès que `pwrCheck()` retourne "éteint", la boucle se termine, un bitmap de mise
+   en veille est dessiné, `edgeTxClose()` puis le hook `customShutdownActions()` (vide par défaut,
+   surchargeable par carte) sont appelés, et enfin **`boardOff()`** coupe réellement l'alimentation.
+7. **En parallèle, la tâche `audio`** (si `AUDIO`) tourne sa propre boucle indépendante : attend que
+   la file audio soit démarrée, patiente 1 s de plus sur certaines cibles (TX16S, X12S, F16, V16 —
+   le temps que l'ampli audio physique se stabilise), puis boucle toutes les **4 ms** (un rythme
+   bien plus rapide que les 50 ms de `menusTask()`, nécessaire pour l'audio) en appelant
+   `audioQueue.wakeup()` et, si un micro PDM est présent, en cadençant son enregistrement.
 
 ---
 
@@ -447,3 +478,11 @@ testées sans contrepartie CMake — un autre type de bug échapperait à cette 
   (`rambackupRestore()` au lieu de relire la SD), l'étalonnage déclenché par un checksum invalide,
   et le fait que `pulsesStart()` (début réel de l'émission RF) et l'activation du watchdog
   (`WDG_ENABLE`) n'arrivent qu'à la toute fin de `edgeTxInit()`, pas avant.
+- 2026-12-18 — Complément final (à ma question "en entier ?") : lecture complète de `tasks.cpp`.
+  Ajout du contenu réel de `tasksStart()` (minuteur logiciel de 10 ms démarré avant toute tâche,
+  qui fait tourner `per10ms()` — l'horloge globale `g_tmr10ms` et le sondage des touches —, puis
+  `RTOS_START()` qui démarre réellement l'ordonnanceur et ne retourne jamais sur le matériel réel),
+  de la boucle complète de `menusTask()` (rythme de 50 ms compensé par `sleep_until`, séquence
+  d'extinction `edgeTxClose`/`customShutdownActions`/`boardOff`), et de la tâche `audio` en
+  parallèle (délai de stabilisation ampli sur certaines cibles, cadence de 4 ms). Avec ceci, la
+  chaîne de démarrage est couverte du tout premier cycle d'horloge jusqu'à l'extinction.
