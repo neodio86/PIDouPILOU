@@ -210,6 +210,22 @@ le vrai premier code exécuté sur le matériel réel**, seulement en simulateur
 bootloader et active `boot_dfu.cpp` (USB DFU) ou `boot_uf2.cpp` (lecture d'un `.uf2` depuis la
 carte SD) pour reflasher le firmware lui-même.
 
+**Le bootloader délègue à des points d'entrée implémentés par la carte elle-même** (vérifié par
+lecture complète de `boards/rm-h750/board.cpp`, lignes 112-160) : `bootloaderInitApp()` appelle
+`boardBLEarlyInit()`, et avant de sauter vers le firmware, `boardBLPreJump()`. Pour `rm-h750` (donc
+la GX10), ces hooks ne sont **pas** de simples no-ops — ils gèrent une contrainte matérielle réelle
+du codec audio **TAS2505** : son commentaire cite directement la documentation constructeur
+(datasheet TI, section 4.2) — la broche de reset du codec doit être maintenue **basse** pendant
+toute l'init précoce (`boardBLEarlyInit()`) et n'est repassée **haute** qu'au tout dernier moment,
+juste avant le saut vers le firmware (`boardBLPreJump()`). Si ce bootloader décide de **rester**
+en mode maintenance (`boardBLInit()`), il enregistre alors les pilotes de flash interne et externe
+pour le DFU/UF2 — et **fait notable** : le bootloader enregistre toujours la flash QSPI externe
+avec une taille **fixe de 8 Mo** (`boardBLInit()`, ligne 159), alors que le firmware principal
+(`boardInit()`, section 1 point 1) utilise la macro `QSPI_FLASH_SIZE`, qui vaut 16 Mo ou 8 Mo selon
+l'appareil exact (section 8.3 de `FAMILLE-EDGETX.md`) — le bootloader partagé par toute la famille
+`rm-h750` reste donc volontairement conservateur sur la taille de flash qu'il expose, quel que soit
+l'appareil réel.
+
 ### 1.14 `thirdparty/` — bibliothèques externes vendorisées
 **À quelle fin :** réutiliser des briques logicielles matures (RTOS, moteur graphique, système de
 fichiers) plutôt que les réécrire, tout en gardant leur code dans le dépôt (vendoring) pour ne
@@ -413,8 +429,14 @@ firmware avant d'aller plus loin.
    complet (version précédente de ce document simplifiait cette étape — corrigé ici) :
    a. Écran d'erreur fatale si pas de carte SD (écrans couleur uniquement à ce stade).
    b. Splash screen, puis **charge `radio.yml`** via `storageReadRadioSettings()`.
-   c. Règle le rétroéclairage, joue l'animation de démarrage ou `pwrOn()` direct si redémarrage par
-      watchdog/logiciel (avec un retour haptique différent selon le cas).
+   c. Règle le rétroéclairage. Si c'est un redémarrage par watchdog/logiciel
+      (`WAS_RESET_BY_WATCHDOG_OR_SOFTWARE()`) : `pwrOn()` direct, sans animation (logique : après un
+      crash il n'y a pas eu de vrai appui bouton à animer). **Sinon**, `runStartupAnimation()` — le
+      **geste réel d'allumage** (vérifié en entier dans `edgetx.cpp`) : tant que le bouton reste
+      maintenu, une animation de progression s'affiche ; si relâché **avant** la durée minimale
+      configurée ou maintenu **au-delà** de 5 s, l'allumage est annulé (`boardOff()` — la radio se
+      rallume pour se réteindre aussitôt) ; entre les deux, `pwrOn()` est appelé **en cours de
+      maintien** (pas au tout début de l'appui) avec un retour haptique.
    d. **Seulement si démarrage normal** (`!UNEXPECTED_SHUTDOWN()`, c'est-à-dire pas un redémarrage
       après crash/watchdog) : monte la carte SD (`sdInit()`), puis **AUTOUPDATE** — vérifie la
       présence d'un fichier de mise à jour sur la SD et, s'il s'agit d'un firmware pour la puce
@@ -444,22 +466,62 @@ firmware avant d'aller plus loin.
    juste après. Si écran couleur + redémarrage après crash (`UNEXPECTED_SHUTDOWN()`), un écran
    "mode urgence" (`STR_EMERGENCY_MODE`) est affiché **à ce stade**, après que le modèle a déjà été
    restauré depuis la RAM (point 3.f).
-5. **Boucle principale de `menusTask()`**, tant que `pwrCheck() != e_power_off` (ou, sur les cibles
-   à bouton d'alimentation physique géré par logiciel — `PWR_BUTTON_PRESS` — une petite machine à
-   états qui distingue un appui en cours d'un vrai arrêt) : appelle `perMain()` à **chaque tick**,
-   puis `sleep_until(&next_tick, 50)` — un sommeil qui compense la durée déjà écoulée pour garder
-   un vrai rythme de 50 ms, pas un simple `sleep(50)` qui dériverait. `perMain()` lui-même gère USB,
-   batterie, rafraîchissement d'interface (`guiMain()`), verrouillage des touches, etc.
+5. **Boucle principale de `menusTask()`**, tant que `pwrCheck() != e_power_off` : appelle
+   `perMain()` à **chaque tick**, puis `sleep_until(&next_tick, 50)` — un sommeil qui compense la
+   durée déjà écoulée pour garder un vrai rythme de 50 ms, pas un simple `sleep(50)` qui dériverait.
+   `perMain()` lui-même gère USB, batterie, rafraîchissement d'interface (`guiMain()`), verrouillage
+   des touches, etc.
+
+   **`pwrCheck()` en détail** (`edgetx.cpp`) — ce n'est pas un simple "bouton pressé = éteint" :
+   - **Auto-extinction par inactivité** (`pwrOffDueToInactivity()`) : un délai configurable
+     (`g_eeGeneral.pwrOffIfInactive`), mais l'horloge d'inactivité se **réinitialise** tant que la
+     télémétrie reçoit des trames, qu'un câble USB actif est branché, ou qu'un élève/trainer est
+     connecté — la radio ne s'éteint jamais toute seule pendant qu'elle est réellement en train de
+     piloter quelque chose, même sans qu'on touche à une commande.
+   - **Bouton géré matériellement** (`PWR_BUTTON_MANAGED`, simple appui, pas de maintien) : un
+     appui déclenche l'extinction immédiate, **sauf** si la télémétrie est active, l'USB est
+     branché, ou un trainer est connecté — auquel cas une confirmation est exigée avant de couper.
+   - **Bouton à maintenir** (le cas courant) : pendant le maintien, une animation de compte à
+     rebours s'affiche ; une fois le délai configuré dépassé, si télémétrie/USB/trainer sont encore
+     actifs, une **boîte de dialogue de confirmation** nommée (ex: *"Modèle encore sous tension"*,
+     *"USB encore connecté"*) doit être validée avant de réellement couper — sinon le relâchement
+     prématuré annule l'extinction (état `PWR_CHECK_PAUSED`) et la radio reste allumée.
+   - **En simulateur** : logique simplifiée — si la télémétrie est active, affiche une alerte et
+     attend soit la touche Entrée (confirme l'arrêt), soit un nouvel appui sur "power" (annule).
 6. **Extinction** : dès que `pwrCheck()` retourne "éteint", la boucle se termine, un bitmap de mise
-   en veille est dessiné, `edgeTxClose()` puis le hook `customShutdownActions()` (vide par défaut,
-   surchargeable par carte) sont appelés, et enfin **`boardOff()`** coupe réellement l'alimentation.
-   **`boardOff()` en détail** (vérifié pour `rm-h750`) : éteint l'écran (`lcdOff()`) → **attend que
-   le bouton d'alimentation soit relâché** dans une boucle active qui continue d'armer le watchdog
-   (`WDG_RESET()`) pendant l'attente, pour ne pas se faire reset pendant qu'on tient le bouton →
-   coupe le SysTick → arrête le retour haptique → désactive le registre de sauvegarde RTC →
-   **`pwrOff()`**, la coupure matérielle réelle de l'alimentation. C'est pour ça qu'il faut maintenir
+   en veille est dessiné, puis **`edgeTxClose()`** (`edgetx.cpp`, lue en entier) :
+   - Suspend le watchdog pour 20 s et met en pause les tâches I2C (`suspendI2CTasks`).
+   - Si c'est un vrai arrêt (pas une pause USB, voir `edgeTxResume()` ci-dessous) : arrête
+     l'émission RF (`pulsesStop()` — symétrique du `pulsesStart()` de fin d'`edgeTxInit()`), joue le
+     son d'au revoir, coupe le retour haptique.
+   - Ferme les logs, **sauvegarde le modèle courant** (`storageFlushCurrentModel()`), ajoute le
+     temps de la session au chronomètre global, vérifie l'intégrité du stockage.
+   - **Attend que le son "bye" ait fini de jouer**, avec un garde-fou de 5 s (pour ne jamais rester
+     bloqué si l'audio part en vrille).
+   - Écran couleur : ferme la fenêtre principale, décharge les outils et widgets Lua ; ferme
+     l'interpréteur Lua ; **démonte la carte SD** (`sdDone()`) ; éteint les LED RGB.
+   - Puis le hook `customShutdownActions()` (vide par défaut, surchargeable par carte), et enfin
+     **`boardOff()`** coupe réellement l'alimentation.
+
+   **`boardOff()` en détail** (vérifié pour `rm-h750`, lu en entier) : éteint l'écran (`lcdOff()`) →
+   **attend que le bouton d'alimentation soit relâché** dans une boucle active qui continue
+   d'armer le watchdog (`WDG_RESET()`) pendant l'attente, pour ne pas se faire reset pendant qu'on
+   tient le bouton → coupe le SysTick → arrête le retour haptique → désactive le registre de
+   sauvegarde RTC → **`pwrOff()`**, la coupure matérielle réelle. C'est pour ça qu'il faut maintenir
    le bouton un instant pour éteindre la radio : le firmware attend explicitement le relâchement
    avant de couper, pour distinguer un appui volontaire d'un rebond électrique du bouton.
+   **Fait notable découvert en lisant jusqu'à la fin de la fonction** : si l'alimentation ne
+   coupe malgré tout pas (ex: radio alimentée en externe pour du débogage matériel), le code ne
+   s'arrête pas pour autant — il programme manuellement les registres d'alimentation du STM32H7
+   pour forcer le mode **STOP** (veille profonde, `SLEEPDEEP` du Cortex-M) puis boucle indéfiniment
+   sur une instruction vide, pour ne jamais retomber sur du code déjà exécuté. C'est un filet de
+   sécurité pour un scénario de développement, pas pour l'usage normal.
+
+   **`edgeTxResume()`** (`edgetx.cpp`) — fonction liée mais distincte : appelée depuis `main.cpp`
+   (`handleUsbConnection()`) à la sortie du mode USB stockage de masse, **sans redémarrage complet**
+   : remonte la SD si besoin, réinitialise Lua et ses widgets, relit **tout** le stockage
+   (`storageReadAll()`), recharge le thème et les écrans personnalisés. Le mode stockage de masse
+   USB est donc traité comme une mise en pause/reprise légère du firmware, pas comme une extinction.
 7. **En parallèle, la tâche `audio`** (si `AUDIO`) tourne sa propre boucle indépendante : attend que
    la file audio soit démarrée, patiente 1 s de plus sur certaines cibles (TX16S, X12S, F16, V16 —
    le temps que l'ampli audio physique se stabilise), puis boucle toutes les **4 ms** (un rythme
@@ -533,3 +595,23 @@ testées sans contrepartie CMake — un autre type de bug échapperait à cette 
   Horus et la carte de dev, pas universelle à tous les appareils), de `RTOS_START()`/`sleep_until()`
   (habillages directs de `vTaskStartScheduler()`/`vTaskDelayUntil()` de FreeRTOS), et de
   `boardOff()` (attente du relâchement du bouton d'alimentation avec armement continu du watchdog).
+- 2026-12-18 — Lecture **intégrale** de `edgetx.cpp` (2328 lignes) et de `boards/rm-h750/board.cpp`
+  (256 lignes), d'un bout à l'autre et non plus par extraits ciblés, à la demande explicite de ne
+  pas fonder l'analyse sur des fragments. Compléments substantiels qui en ressortent :
+  - `pwrCheck()` : la télémétrie active, l'USB branché ou un trainer connecté réinitialisent
+    l'horloge d'auto-extinction par inactivité, et bloquent/retardent l'extinction par bouton tant
+    qu'une confirmation explicite n'est pas donnée.
+  - `edgeTxClose()` traité en entier (sauvegarde du modèle, attente du son "bye" avec garde-fou de
+    5 s, démontage SD, etc.) et ajout d'`edgeTxResume()`, jusque-là non documentée : le mode USB
+    stockage de masse est une pause/reprise légère, pas une extinction complète.
+  - `runStartupAnimation()` précisée : c'est un vrai geste d'allumage par maintien du bouton, avec
+    une fenêtre de durée (annulé si trop court ou trop long).
+  - `boardOff()` : découverte d'un filet de sécurité non documenté jusqu'ici — si l'alimentation ne
+    coupe pas (débogage matériel), le code force manuellement le mode STOP du STM32H7 et boucle à
+    l'infini, plutôt que de continuer à exécuter du code sur un MCU qui ne devrait plus être
+    alimenté.
+  - Les hooks de démarrage du bootloader (`boardBLEarlyInit`/`boardBLPreJump`/`boardBLInit`) sont
+    en réalité implémentés par la carte elle-même (`rm-h750`), pas vides : ils gèrent la séquence de
+    reset du codec audio TAS2505 (contrainte citée depuis la documentation constructeur dans le
+    commentaire du code) et révèlent une asymétrie de taille de flash QSPI (8 Mo fixe dans le
+    bootloader, taille réelle variable dans le firmware).
