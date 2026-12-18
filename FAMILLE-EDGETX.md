@@ -286,8 +286,8 @@ les fichiers sources (`drivers/*.cpp`, `boards/*/tp_*.cpp`, `boards/*/touch_driv
 | `helloradio-h750` | **Hynitron CST836U** (`touch_driver.cpp`, défines `TOUCH_CST836U_*`) | HelloRadioSky V12/V15 (carte partagée ; le tactile n'est actif que là où `hw_defs` le déclare, soit V15) |
 | `st16` (carte dédiée) | **Hynitron CST340** (`tp_cst340.cpp`) | Flysky ST16 — seul appareil de toute la gamme sur cette puce précise |
 | `c14` (carte dédiée) | **Goodix GT911** (`tp_gt911.cpp`) | iFlight Commando 14 |
-| `pl18` (carte dédiée) | **FocalTech FT6236** (`touch_driver.cpp`, défines `TOUCH_FT6236_*`) | Flysky PL18, PL18EV, PL18U, NV14, NB4+, EL18 |
-| `horus` (carte dédiée, F4) | **Hynitron CST8xx** (`cst8xx_driver.cpp`) **uniquement pour `FLAVOUR t15`** ; **Goodix GT911** (`tp_gt911.cpp`) pour tous les autres flavours | CST8xx : Jumper T15 (original) seul. GT911 : X10, X10 Express, X12S, T16, T18, TX16S, V16 |
+| `pl18` (carte dédiée) | **Détection dynamique à 4 puces possibles**, dans cet ordre de sondage I2C (`_detect_touch_controller()`) : Hynitron **CST340** → **CHSC5448** → Hynitron **CST836U** → repli sur FocalTech **FT6236** si aucune des trois précédentes ne répond — donc pas une seule puce fixe, un vrai sondage au démarrage | Flysky PL18, PL18EV, PL18U, NV14, NB4+, EL18 (les 6 appareils partagent exactement le même code de détection et le même câblage I2C/GPIO) |
+| `horus` (carte dédiée, F4) | **Hynitron CST8xx** (`cst8xx_driver.cpp`) **uniquement pour `FLAVOUR t15`** — ce fichier, bien que nommé "CST8xx" dans le `CMakeLists.txt`, implémente concrètement le même protocole et la même adresse I2C que le CST836U (voir adressage ci-dessous) ; **Goodix GT911** (`tp_gt911.cpp`) pour tous les autres flavours | CST8xx/CST836U : Jumper T15 (original) seul. GT911 : X10, X10 Express, X12S, T16, T18, TX16S, V16 |
 | `stm32h7s78-dk` | **Goodix GT911** (`tp_gt911.cpp`) | Kit de développement ST (non commercial) |
 | `pa01` (carte dédiée) | **Aucune puce identifiable** — `set(HARDWARE_TOUCH YES)` et un bus I2C sont bien déclarés (`CMakeLists.txt`, `hw_defs/pa01.json`), et `board.h` déclare les fonctions `touchPanelRead()`/`touchPanelEventOccured()`, **mais aucun fichier pilote tactile (`tp_*.cpp` ou `touch_driver.cpp`) n'existe dans le dossier cible `pa01`, ni n'est référencé dans son `CMakeLists.txt`** ; ces fonctions ne sont implémentées nulle part ailleurs dans ce dépôt pour cette cible | Flysky PA01 |
 
@@ -331,6 +331,45 @@ le `CMakeLists.txt`.
 | `rm-h750` | **Un fichier pilote différent par résolution**, choisi à la compilation : `lcd_driver_320.cpp` (GX10, 320×240), `lcd_driver_480.cpp` (GX15/TX15, 480×320), `lcd_driver_800.cpp` (TX16S MK3, 800×480) — la carte "unifiée" ne partage donc pas un seul pilote d'écran, mais un par résolution |
 | `jumper-h750` | **Deux fichiers pilotes cohabitent** : `lcd_driver.cpp` générique pour T15 H7/T15 Pro/T22 (tous 480×320), `lcd_driver_480x272.cpp` spécifique pour T18 H7 (480×272) — la ligne de partage suit exactement la résolution, confirmée via `CMakeLists.txt` de chaque cible |
 | `helloradio-h750`, `senduwing-h750`, `st16`, `c14`, `pa01`, `pl18` | Un seul `lcd_driver.cpp` générique, paramétré par les champs `display.lcd_w`/`lcd_h` du `hw_defs` propre à chaque appareil |
+
+### 7.5 Adressage bus (I2C) et désignation exacte des puces
+
+Dernier niveau de détail : l'adresse I2C 7 bits exacte de chaque puce (telle qu'écrite dans le code,
+`hw_defs/<cible>.json` ou les `#define *_I2C_ADDRESS` des fichiers pilotes) et le bus/les broches
+associées.
+
+**Tactile**
+
+| Puce (désignation exacte) | Adresse I2C (7 bits) | Bus / broches (selon `hw_defs`) | Appareils |
+|---|---|---|---|
+| Goodix **GT911** | `0x14` (`GT911_I2C_ADDR`, `tp_gt911.h`) | GX10/GX15 : `I2C_Bus_2`, INT=`GPIOE.2`, RST=`GPIOJ.13` · TX15/TX16S MK3 : `I2C_Bus_1`, mêmes broches INT/RST · T15H7/T15Pro/T18H7/T22 : `I2C_Bus_2`, INT=`GPIOD.11`, RST=`GPIOJ.1` · ST16 : `I2C_Bus_1`, INT=`GPIOI.11`, RST=`GPIOI.3` (puce différente en réalité, voir CST340 ci-dessous — ST16 n'utilise **pas** GT911) · C14 : `I2C_Bus_1`, INT=`GPIOI.3`, RST=`GPIOI.11`, avec rotation déclarée `gt911_rotation_mode: 180` | GX10, GX15, TX15, TX16S MK3, T15 H7, T15 Pro, T18 H7, T22, Commando 14, kit `stm32h7s78-dk` |
+| Hynitron **CST340** | `0x1A` (`TOUCH_CST340_I2C_ADDRESS`) | ST16 : `I2C_Bus_1`, INT=`GPIOI.11`, RST=`GPIOI.3` (pilote dédié `tp_cst340.cpp`) · famille PL18 : même bus/broches que les 3 autres puces candidates ci-dessous (premier essai du sondage) | Flysky ST16 (fixe) ; PL18/PL18EV/PL18U/NV14/NB4+/EL18 (1ᵉʳ candidat sondé) |
+| **CHSC5448** | `0x2E` (`TOUCH_CHSC5448_I2C_ADDRESS`) | `I2C_Bus_1`, INT=`GPIOB.9`, RST=`GPIOB.12` (2ᵉ candidat du sondage) | PL18/PL18EV/PL18U/NV14/NB4+/EL18 |
+| Hynitron **CST836U** | `0x15` (`TOUCH_CST836U_I2C_ADDRESS`) | HelloRadioSky (`helloradio-h750`) : bus propre à la carte · Jumper T15 original (`horus`, fichier nommé `cst8xx_driver.cpp` mais adresse/protocole CST836U) · famille PL18 (3ᵉ candidat du sondage, mêmes broches que CHSC5448) | HelloRadioSky V15 (V12 n'a pas de tactile) ; Jumper T15 (original) ; PL18/PL18EV/PL18U/NV14/NB4+/EL18 (3ᵉ candidat) |
+| FocalTech **FT6236** | `0x38` (`0x70>>1`, `TOUCH_FT6236_I2C_ADDRESS`) | `I2C_Bus_1`, INT=`GPIOB.9`, RST=`GPIOB.12` (repli, si aucune des 3 puces précédentes ne répond) | PL18/PL18EV/PL18U/NV14/NB4+/EL18 (repli uniquement) |
+| PA01 | *(aucune adresse ni désignation trouvée — voir section 7.1 : aucun pilote tactile identifié dans le code pour cette cible)* | `touch_i2c_bus: I2C_Bus_1` seul, aucune autre information | Flysky PA01 |
+
+**Gyroscope (IMU)**
+
+| Puce (désignation exacte) | Adresse I2C (7 bits) | Bus / broches (selon `hw_defs`) | Appareils |
+|---|---|---|---|
+| InvenSense/TDK **ICM42607-C** | Adresse par défaut du pilote : `0x68` (`ICM426xx_I2C_BASE_ADDR`, `icm42607C.h`). **Override explicite à `0x6A` dans `hw_defs`** pour GX10/GX15 (ST16/PA01 déclarent aussi `0x6A` mais compilent un pilote différent, LSM6DS — voir plus bas, nuance non résolue par le code) | GX10/GX15 : `I2C_Bus_1`, INT=`GPIOG.13` · TX15 : `I2C_Bus_1`, même INT, pas d'adresse explicite dans `hw_defs` (donc valeur par défaut du pilote) · TX16S MK3 : `I2C_Bus_2`, même INT · Commando 14 : `I2C_Bus_2`, INT=`GPIOH.4`, pas d'adresse explicite | GX10, GX15, TX15, TX16S MK3 (primaire), Commando 14 (seul, sans secours) |
+| **SC7U22** (secours dynamique) | `0x18` (SDO/SA0 à la masse) ou `0x19` (SDO/SA0 flottant/haut) — les deux valeurs sont documentées dans `sc7u22.h`, le code sonde pour déterminer laquelle répond | Même bus/broches que l'ICM42607-C sur le même appareil (bascule logicielle après l'échec de la première adresse) | GX10, GX15, TX15, TX16S MK3, HelloRadioSky V15 (secours uniquement) |
+| ST Microelectronics **LSM6DS** | Adresse déclarée dans `hw_defs` : `0x6A` pour ST16 et PA01 (correspond au cas SA0 bas du LSM6DS, cohérent avec le datasheet constructeur `0x6A`/`0x6B`) | ST16 : `I2C_Bus_1` · PA01 : `I2C_Bus_2` ; aucune broche INT déclarée pour ces deux cibles dans `hw_defs` | Flysky ST16, Flysky PA01 |
+| ICM42607-C (variante) | `0x69` (override explicite dans `hw_defs`, différent des `0x6A` de GX10/GX15) | `I2C_Bus_1` | HelloRadioSky V15 (primaire) |
+
+→ **L'adresse `0x6A` apparaît dans le `hw_defs` de quatre appareils (GX10, GX15, ST16, PA01), mais
+ne désigne pas la même puce physique** : ICM42607-C pour les deux premiers (RadioMaster),
+LSM6DS pour les deux derniers (Flysky) — une coïncidence d'adressage entre deux familles de puces
+différentes, confirmée en croisant `hw_defs` (bus/adresse) avec `CMakeLists.txt` (quel pilote est
+réellement compilé). Le code ne permet pas de dire si une des deux correspondances est documentée
+par erreur dans un hw_defs ; elle est rapportée ici telle quelle, sans résolution forcée.
+
+**Audio**
+
+| Puce (désignation exacte) | Adresse I2C (7 bits) | Appareils |
+|---|---|---|
+| Texas Instruments **TAS2505** | `0x18` (`0x30 >> 1`, code source `rm-h750/audio_driver.cpp`) | GX10, GX15, TX15, TX16S MK3, BETAFPV NexRadio 14, kit `stm32h7s78-dk` |
 
 ## 8. Autres éléments révélés par le code (Bluetooth, antenne, mémoire, stockage)
 
