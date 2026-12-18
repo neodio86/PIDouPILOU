@@ -17,11 +17,11 @@ en conséquence (poids 485 g, gimbals AG01 Mini V2 CNC, coloris Gold/Red/Transpa
 deux éditions partagent le même processeur STM32H750xB, le même écran et le même module ExpressLRS
 interne (LR1121) — tout ce qui est `[code]` dans cette fiche reste donc valable.
 
-**Rôle du T8L confirmé** : radio dédiée à mon fils (7 ans), pour trois usages — simulateur FPV,
-écolage (vol accompagné), et pilotage du Meteor75 Pro (section 7). L'écolage explique la présence du
-**Radiomaster Wireless trainer module – Nano** (section 2) : c'est le module qui relie les deux
-radios en liaison élève/instructeur, probablement GX10 MAX = instructeur (coupure de contrôle
-possible à tout moment) et T8L = élève.
+**Rôle du T8L confirmé** : radio dédiée à trois usages — simulateur FPV, écolage (vol accompagné), et
+pilotage du Meteor75 Pro (section 7). L'écolage explique la présence du **Radiomaster Wireless
+trainer module – Nano** (section 2) : c'est le module qui relie les deux radios en liaison
+élève/instructeur, probablement GX10 MAX = instructeur (coupure de contrôle possible à tout moment)
+et T8L = élève.
 
 ## 2. Récepteurs, liaison ELRS et outils de flashage
 
