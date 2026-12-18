@@ -607,6 +607,80 @@ sous aucune forme, ni capteur, ni commande, ni menu.
 traverse jamais vers EdgeTX autrement que comme télémétrie CRSF relayée passivement (sans qu'EdgeTX
 sache qu'un Backpack existe) ou, en head-tracking, comme des canaux RC ordinaires.
 
+### 4.5 Utiliser la GX10/EdgeTX comme télécommande d'accessoires (gimbal, caméra, largage, éclairage)
+
+**À quelle fin :** vérifier, avec le même niveau de preuve que le reste de cette section, comment
+piloter du matériel annexe sur le même aéronef (gimbal, déclenchement caméra, largage de charge,
+éclairage) en plus des 4 commandes de vol, en s'appuyant uniquement sur le matériel réel de la GX10
+(`gx10.json`) et le code ELRS/EdgeTX déjà lu dans ce document.
+
+**Budget d'entrées disponible sur la GX10 (vérifié dans `boards/hw_defs/gx10.json`), au-delà des
+4 manches de vol (`LH`, `LV`, `RV`, `RH`) :**
+
+| Entrée | Type (code) | Détail |
+|---|---|---|
+| `SL1`, `SL2` | `FLEX`, `default: "SLIDER"` | 2 curseurs analogiques — rééditables en switch/pot selon le firmware, mais câblés par défaut en sliders |
+| `SA`, `SD`, `SG`, `SH` | `2POS` | 4 interrupteurs à bascule 2 positions |
+| `SB`, `SC`, `SE`, `SF` | `3POS` | 4 interrupteurs à bascule 3 positions |
+| `SW1`–`SW6` | `2POS`, `is_cfs: true` | 6 boutons rétro-éclairés RGB programmables ("function switches", déjà comptés dans `GX10-PRESENTATION.md` via `NUM_FUNCTIONS_SWITCHES 6`) |
+| encodeur rotatif | GPIO dédié (`rotenc` dans `gx10.json`, timer `TIM17`) | présent physiquement, mais je ne l'ai **pas retrouvé** comme source de mixage dans le code (apparaît seulement dans `keys.cpp`/`edgetx.cpp`) — à ce stade, **non confirmé** comme utilisable pour piloter un canal, probablement réservé à la navigation dans les menus |
+
+Soit **14 switches + 2 sliders = 16 entrées discrètes/analogiques confirmées**, disponibles pour être
+affectées à des canaux de sortie via la page Mixer d'EdgeTX, en plus des 4 manches.
+
+**Limite de canaux réellement transmis — vérifiée :** EdgeTX gère en interne jusqu'à
+`MAX_OUTPUT_CHANNELS = 32` canaux de mixage (CH1-CH32, `dataconstants.h`), mais le lien ELRS/CRSF qui
+part vers l'aéronef est plafonné à **`CRSF_NUM_CHANNELS = 16`** (`elrs/src/include/common.h`, ligne
+280) — c'est la limite réelle, pas 32. En retirant les 4 canaux de vol (roll/pitch/throttle/yaw), il
+reste **12 canaux** utilisables pour des accessoires, ce qui correspond très exactement au nombre
+d'entrées physiques disponibles ci-dessus (hors encodeur).
+
+**Côté radio (EdgeTX) — comment affecter une entrée à un canal d'accessoire :**
+- Page **Mixer** du modèle : ajouter une ligne sur le canal voulu (CH5 à CH16), source = le
+  switch/slider désiré, avec poids/offset/courbe comme pour n'importe quel canal.
+- Les **interrupteurs 3POS** (`SB/SC/SE/SF`) permettent un réglage à 3 états sur un seul canal (utile
+  pour un largage avec position de sécurité centrale, par exemple : position basse = verrouillé,
+  haute = largage, centrale = neutre).
+- Les **boutons `SW1`-`SW6`** sont rétro-éclairés RGB et adressables indépendamment du canal lui-même
+  — intéressant pour donner un retour visuel direct sur l'état d'un accessoire (ex. LED verte quand
+  l'éclairage est actif) sans dépendre d'un écran.
+- Les **interrupteurs/switchs logiques** (« Logical Switches ») et les **fonctions spéciales**
+  (« Special Functions ») d'EdgeTX permettent d'ajouter des verrous (ex. interdire le largage si le
+  modèle n'est pas armé) ou de déclencher plusieurs effets à partir d'une seule action — non détaillé
+  ici au niveau du code (hors du périmètre de cette question), mais ce sont les mécanismes natifs à
+  utiliser plutôt que de réinventer une logique côté ELRS.
+
+**Côté réception — deux façons concrètes de faire agir un canal d'accessoire sur le matériel, vérifiées dans le code ELRS :**
+
+1. **Récepteur ELRS autonome, sans passer par le contrôleur de vol** : chaque broche GPIO du
+   récepteur ELRS peut être configurée indépendamment pour relayer l'un des 16 canaux CRSF, avec un
+   mode de sortie au choix (`devServoOutput.cpp`, 504 lignes, enum `eServoOutputMode` complet relu
+   dans `common.h`) :
+   - `som50Hz`/`som60Hz`/`som100Hz`/`som160Hz`/`som333Hz`/`som400Hz` — PWM "Servo" classique
+     (988-2012 µs) à la fréquence de rafraîchissement choisie → **gimbal** ou tout servo standard.
+   - `som10KHzDuty` — rapport cyclique PWM à 10 kHz → idéal pour un **variateur d'éclairage** LED
+     dimmable plutôt qu'un simple tout-ou-rien.
+   - `somOnOff` — sortie numérique 0/1 pure → **largage** (pilotage d'un relais/MOSFET) ou
+     **éclairage** simple on/off, ou déclenchement d'obturateur caméra par contact sec.
+   - `somDShot`/`somDShot3D` — protocole DShot300, pensé pour moteurs, pas pour ces accessoires.
+   - `somSerial`/`somSCL`/`somSDA`/`somSerial1RX`/`somSerial1TX`/`somSerial2RX`/`somSerial2TX` —
+     réaffectation de la broche en UART ou I2C secondaire, pertinent si l'accessoire (ex. un module
+     caméra) se pilote par un lien série/I2C plutôt que par un niveau PWM.
+   - Chaque sortie a en plus un réglage de polarité indépendant (`eOutputDrive` : `odDirect`,
+     `odLowSide`, `odInverted`) — utile pour piloter correctement un MOSFET côté bas qui inverse le
+     signal, typiquement pour une charge d'éclairage ou un relais de largage.
+2. **Via le contrôleur de vol (Betaflight)** plutôt qu'un récepteur autonome : les canaux AUX
+   excédentaires remontent dans Betaflight où ils peuvent être assignés à une sortie servo dédiée ou
+   à un mode ("box") — **ce point précis n'a pas été vérifié dans le code Betaflight de ce monorepo
+   pour cette question** (le fichier `telemetry/crsf.c` déjà lu ne couvre que la télémétrie
+   descendante, pas la configuration des servos/modes) ; si ce chemin t'intéresse, il faudrait lire
+   spécifiquement `src/main/fc/rc_modes.c` et la configuration des sorties servo de Betaflight avant
+   de l'affirmer avec le même niveau de certitude que le reste de cette section.
+
+**Non trouvé / à vérifier si besoin :** l'encodeur rotatif comme source de canal, et la configuration
+exacte des servos/modes côté Betaflight — ces deux points ne sont pas tranchés ici faute de lecture
+du code correspondant.
+
 ---
 
 ## 5. Séquence de démarrage (boot) — à quelle fin, et comment
@@ -902,3 +976,11 @@ testées sans contrepartie CMake — un autre type de bug échapperait à cette 
   existants soit publié vers EdgeTX comme une trame RC_CHANNELS_PACKED ordinaire, gestion DVR par
   canal AUX, opcodes MSP complets listés depuis `msptypes.h`, et distinction TX Backpack / VRx
   Backpack.
+- 2026-12-18 — Ajout de la section 4.5 : usage de la GX10/EdgeTX comme télécommande d'accessoires
+  (gimbal, caméra, largage, éclairage) en plus du vol. Budget d'entrées vérifié depuis `gx10.json`
+  (14 switches + 2 sliders), limite réelle de canaux transmis confirmée à `CRSF_NUM_CHANNELS = 16`
+  (`elrs/src/include/common.h`), et mécanisme de sortie matérielle côté récepteur ELRS autonome
+  entièrement vérifié dans `devServoOutput.cpp` (enum `eServoOutputMode` complet : PWM servo à 6
+  fréquences, PWM 10 kHz pour dimming, on/off numérique, DShot, réaffectation série/I2C, polarité de
+  sortie configurable). Chemin Betaflight explicitement marqué non vérifié faute de lecture du code
+  correspondant, ainsi que l'encodeur rotatif comme source de canal potentielle.
