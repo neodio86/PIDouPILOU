@@ -361,13 +361,38 @@ firmware avant d'aller plus loin.
    lancer les tâches RTOS.
 2. `tasksStart()` (`tasks.cpp`) crée les tâches RTOS : `menus` (interface) et `audio` (si `AUDIO`).
    Le mixeur n'est **pas** créé ici directement.
-3. La tâche `menus` (`menusTask()`) exécute d'abord **`edgeTxInit()`** : vérifie la présence de la
-   carte SD (écran d'erreur fatale sinon, sur écran couleur), joue le splash/l'animation de
-   démarrage, **charge `radio.yml`** (réglages radio) via `storageReadRadioSettings()`, règle le
-   rétroéclairage, puis monte la carte SD (`sdInit()`).
+3. La tâche `menus` (`menusTask()`) exécute d'abord **`edgeTxInit()`** (`edgetx.cpp`), en détail
+   complet (version précédente de ce document simplifiait cette étape — corrigé ici) :
+   a. Écran d'erreur fatale si pas de carte SD (écrans couleur uniquement à ce stade).
+   b. Splash screen, puis **charge `radio.yml`** via `storageReadRadioSettings()`.
+   c. Règle le rétroéclairage, joue l'animation de démarrage ou `pwrOn()` direct si redémarrage par
+      watchdog/logiciel (avec un retour haptique différent selon le cas).
+   d. **Seulement si démarrage normal** (`!UNEXPECTED_SHUTDOWN()`, c'est-à-dire pas un redémarrage
+      après crash/watchdog) : monte la carte SD (`sdInit()`), puis **AUTOUPDATE** — vérifie la
+      présence d'un fichier de mise à jour sur la SD et, s'il s'agit d'un firmware pour la puce
+      Bluetooth, le flashe automatiquement (`bluetooth.flashFirmware()`) et le supprime ensuite.
+   e. `luaInitMainState()` puis, écran couleur, `luaInitThemesAndWidgets()` — **avant** le
+      chargement des modèles, car un modèle peut référencer des widgets Lua qu'il faut pouvoir
+      résoudre pendant sa lecture.
+   f. **Chargement des données** : si démarrage normal, `storageReadAll()` (lecture complète de
+      tous les modèles depuis la SD, pas seulement `radio.yml`) ; si redémarrage après crash
+      (`UNEXPECTED_SHUTDOWN()`), **`rambackupRestore()`** à la place — restaure le dernier modèle
+      actif depuis une sauvegarde en RAM (RTC backup RAM), **sans toucher à la carte SD** — c'est le
+      "mode urgence" qui permet de ne pas perdre le modèle en vol après un crash du firmware.
+   g. Configuration audio (volume), thème (écran couleur), rétroéclairage.
+   h. **Seulement si démarrage normal** : vérifie le checksum des réglages — s'il a changé,
+      déclenche l'**étalonnage des manches** (`startCalibration()`) au lieu du splash normal ; sinon
+      joue le son de bienvenue, attend la fin du splash, charge les écrans personnalisés, vérifie
+      les alarmes et l'intégrité du modèle (`checkAlarm()`, `checkAll()`), annonce le nom du modèle
+      vocalement.
+   i. **`pulsesStart()`** — c'est ici, à la toute fin de `edgeTxInit()`, que l'émission RF démarre
+      réellement (différent de `pulsesInit()` dans `main()`, qui ne fait qu'initialiser les ports).
+   j. **`WDG_ENABLE(WDG_DURATION)`** — le chien de garde matériel n'est activé qu'à la toute fin de
+      `edgeTxInit()` : toutes les étapes précédentes (splash, étalonnage, lecture SD...) peuvent
+      prendre du temps sans risquer un reset intempestif.
 4. **Seulement après `edgeTxInit()` terminé**, `menusTask()` appelle **`mixerTaskInit()`** — le
-   mixeur (section 3) démarre donc après que les réglages radio et la carte SD sont chargés, jamais
-   avant.
+   mixeur (section 3) démarre donc après que les réglages radio et les modèles sont chargés et que
+   l'émission RF a déjà commencé, jamais avant.
 5. `menusTask()` entre ensuite dans sa boucle (`perMain()` toutes les ~50 ms) : gestion USB,
    surveillance batterie, rafraîchissement d'interface (`guiMain()`), verrouillage des touches, etc.
 
@@ -415,3 +440,10 @@ testées sans contrepartie CMake — un autre type de bug échapperait à cette 
   script via `lua_pcall()` (lua/) — les zones targets/, io/, tasks/, os/, bootloader/, thirdparty/,
   tests/, fonts/, bitmaps/, translations/ avaient déjà un mécanisme concret vérifié dès la version
   précédente de la section 1.
+- 2026-12-18 — Correction : la section 5 (boot) résumait `edgeTxInit()` de façon incomplète (à ma
+  question "c'est tout ?"). Ajout des étapes manquantes, vérifiées par relecture complète de la
+  fonction : AUTOUPDATE (flashage automatique du firmware Bluetooth depuis un fichier sur la SD),
+  l'ordre `luaInitThemesAndWidgets()` avant `storageReadAll()`, le mode "redémarrage après crash"
+  (`rambackupRestore()` au lieu de relire la SD), l'étalonnage déclenché par un checksum invalide,
+  et le fait que `pulsesStart()` (début réel de l'émission RF) et l'activation du watchdog
+  (`WDG_ENABLE`) n'arrivent qu'à la toute fin de `edgeTxInit()`, pas avant.
