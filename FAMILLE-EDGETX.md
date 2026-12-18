@@ -94,30 +94,48 @@ cohérent avec son usage réel dans mon stack FPV.
 > elles sont marquées `[officiel]` ci-dessous et absentes quand aucune source fiable n'a été
 > trouvée.
 
+> Orientation déterminée uniquement par le code : `lcd_w > lcd_h` = **paysage**,
+> `lcd_h > lcd_w` = **portrait** (`display.lcd_w`/`lcd_h` de chaque `hw_defs/<cible>.json`).
+> Sur 62 appareils déclarés, **59 sont en paysage et seulement 3 en portrait**.
+
+### 5.1 Appareils en paysage (59 sur 62)
+
 | Résolution | Nb d'appareils | Type | Taille physique connue | Densité calculée |
 |---|---|---|---|---|
 | **128×64** | 29 | Monochrome LCD/OLED | NexRadio 14 (écran principal) : 1,3" OLED `[officiel]` | ≈ 110 PPI, soit **≈ 4,3 px/mm** (sur NexRadio 14 ; les 28 autres appareils du cluster n'ont pas de diagonale officielle confirmée ici) |
 | **212×64** | 4 (X9D, X9D+, X9D+ 2019, X9E) | Monochrome LCD | non trouvée via les sources officielles consultées | — |
 | **320×240** | 3 (**GX10**, PA01, V12) | Couleur IPS tactile | **GX10 : 2,8"** `[officiel]` | **≈ 143 PPI, soit ≈ 5,6 px/mm** (GX10 ; PA01/V12 non confirmés individuellement, probablement proches vu la résolution identique) |
 | **480×272** | 12 (Horus X10/X10 Express/X12s, TX16S, T16, T18, T18 H7, F16, H17, V15, V16, C14) | Couleur IPS | **4,3"**, panneau mesuré à 96×56 mm `[officiel]` (RadioMaster TX16S / FrSky Horus) | **5,0 px/mm horizontal / 4,86 px/mm vertical ≈ 127 PPI** |
-| **320×480 / 480×320** (même panneau, portrait/paysage) | 13 (PL18, PL18EV, PL18U, NV14, NB4+, EL18, ST16, GX15, TX15, T15, T15 H7, T15 Pro, T22) | Couleur IPS tactile | **ST16 et famille PL18 : 3,5"** `[officiel]` | **≈ 165 PPI, soit ≈ 6,5 px/mm** |
+| **480×320** | 10 (PL18, PL18EV, PL18U, ST16, GX15, TX15, T15, T15 H7, T15 Pro, T22) | Couleur IPS tactile | **ST16 et famille PL18 : 3,5"** `[officiel]` | **≈ 165 PPI, soit ≈ 6,5 px/mm** |
 | **800×480** | 1 (TX16S MK3) | Couleur IPS tactile | **5,0"** `[officiel]` | **≈ 187 PPI, soit ≈ 7,3 px/mm** — la plus dense de toute la gamme |
+
+### 5.2 Appareils en portrait (3 sur 62)
+
+| Résolution | Appareils | Type | Taille physique connue | Densité calculée |
+|---|---|---|---|---|
+| **320×480** | Flysky NV14, Flysky NB4+, Flysky EL18 | Couleur IPS tactile | non confirmée individuellement ; même famille de code (`pl18`) et résolution totale identique à ST16/PL18 (3,5" probable, non officiellement vérifié pour ces 3 appareils précis) | ≈ 165 PPI si 3,5" se confirme, soit ≈ 6,5 px/mm |
+
+→ Ces 3 appareils sont les **seuls radios de toute la gamme EdgeTX dont le code déclare un
+framebuffer plus haut que large**. Fait notable : ils partagent le même dossier cible (`pl18`) et
+la même routine de build que PL18/PL18EV/PL18U — mais ces derniers sont déclarés **en paysage**
+(480×320) alors que NV14/NB4+/EL18, bâtis dans le même dossier de code, sont déclarés **en
+portrait** (320×480). Une seule base de code gère donc, selon l'appareil, les deux orientations.
 
 ### Ce que révèle ce classement
 
-- **La GX10 a l'écran le plus petit et le moins dense de toute la famille colorlcd** (2,8",
-  ≈143 PPI) — cohérent avec son format compact gamepad, mais à garder en tête pour la lisibilité
-  des polices/widgets Lua par rapport aux autres radios de la famille.
-- **La densité de pixels augmente avec chaque génération** : 480×272 (≈127 PPI, la plus ancienne,
-  famille Horus/F4) → 320×240 (≈143 PPI, GX10) → 480×320 (≈165 PPI, ST16/PL18) → 800×480
-  (≈187 PPI, TX16S MK3, la plus récente). La TX16S MK3 a un écran presque 50 % plus dense que
-  l'écran historique Horus.
-- **Deux appareils partagent exactement la même résolution de panneau (480×320 px) que la GX15,
-  la TX15 et la ST16** : ce sont très probablement des panneaux IPS 3,5" du même fournisseur,
-  simplement montés en paysage ou en portrait selon le boîtier.
-- **Le cluster monochrome 128×64 est de loin le plus peuplé** (29 appareils sur 62, soit près de
+- **La GX10 a l'écran le plus petit et le moins dense de toute la famille colorlcd en paysage**
+  (2,8", ≈143 PPI) — cohérent avec son format compact gamepad, mais à garder en tête pour la
+  lisibilité des polices/widgets Lua par rapport aux autres radios de la famille.
+- **La densité de pixels augmente avec chaque génération** (parmi les appareils en paysage) :
+  480×272 (≈127 PPI, la plus ancienne, famille Horus/F4) → 320×240 (≈143 PPI, GX10) → 480×320
+  (≈165 PPI, ST16/PL18) → 800×480 (≈187 PPI, TX16S MK3, la plus récente). La TX16S MK3 a un écran
+  presque 50 % plus dense que l'écran historique Horus.
+- **Le portrait est l'exception, pas la règle** : seuls 3 appareils sur 62 (tous Flysky, famille
+  PL18) ont un écran plus haut que large dans le code — tout le reste de la gamme EdgeTX,
+  y compris la GX10, s'affiche en paysage.
+- **Le cluster monochrome 128×64** est de loin le plus peuplé (29 appareils sur 62, soit près de
   la moitié de toute la gamme EdgeTX déclarée) — ce sont les radios d'entrée de gamme historiques
-  (Taranis récents, Zorro, Pocket, Boxer, etc.).
+  (Taranis récents, Zorro, Pocket, Boxer, etc.), toutes en paysage également.
 
 ## 6. Sources
 
