@@ -557,6 +557,56 @@ chaîne CRSF de ce monorepo. Deux constats qui expliquent pourquoi :
   pas une valeur de capteur renvoyée vers la radio. Betaflight, de son côté, ne transmet pas non plus
   d'information VTX via sa télémétrie CRSF (`crsf.c`, zéro occurrence).
 
+### 4.4 Le « Backpack » ELRS — une fonctionnalité entièrement hors du code EdgeTX
+
+**À quelle fin :** vérifier si le Backpack ELRS (module ESP32 compagnon, utilisé pour le DVR, la
+tête orientable/head-tracking, le relais WiFi vers OSD/VRX) apparaît dans le code EdgeTX, par
+cohérence avec la méthode déjà appliquée au VTX.
+
+**Constat vérifié :** recherche exhaustive (`grep -rli "backpack"`) sur tout `edgetx/radio/src/` →
+**zéro résultat**. Le mot « backpack » n'existe nulle part dans le code source d'EdgeTX, ni dans
+`elrs.lua` (le script Lua qui tourne sur la radio). Le Backpack est une fonctionnalité **entièrement
+interne au firmware ELRS**, implémentée dans `elrs/src/lib/Backpack/devBackpack.h`/`devBackpack.cpp`
+(520 lignes, lues en entier) et câblée dans `tx_main.cpp`/`rx_main.cpp` — EdgeTX n'en a connaissance
+sous aucune forme, ni capteur, ni commande, ni menu.
+
+**Mécanisme réel, pour mémoire (côté ELRS uniquement) :**
+- Le Backpack est un second microcontrôleur (ESP32/ESP8285) relié au module TX ou au récepteur VRX
+  par un UART dédié (`BackpackOrLogStrm`), qui communique avec le firmware ELRS **en MSP**, pas en
+  CRSF ni en Lua EdgeTX.
+- `sendCRSFTelemetryToBackpack()` : chaque trame de télémétrie CRSF reçue par le module ELRS est
+  **encapsulée telle quelle** dans un paquet MSP de type `MSP_ELRS_BACKPACK_CRSF_TLM` (0x11) et
+  relayée au Backpack — c'est un simple relais passif, aucune réinterprétation.
+- `processPanTiltRollPacket()` / `headtrackOverrideChannels()` : le head-tracking fonctionne en sens
+  inverse — le Backpack envoie au module ELRS des valeurs d'orientation (pan/tilt/roll) codées sur
+  16 bits par canal (opcode `MSP_ELRS_BACKPACK_SET_PTR`, 0x0383), qui sont ensuite **injectées comme
+  canaux RC** soit directement sur les canaux CRSF existants (`headtrackOverrideChannels`), soit
+  publiées vers EdgeTX comme une trame RC_CHANNELS_PACKED distincte envoyée à l'adresse
+  `CRSF_ADDRESS_RADIO_TRANSMITTER` (`headtrackPublishChannelsToEdgeTX`) si le réglage choisi est
+  « EdgeTX » — dans ce second cas, EdgeTX reçoit bien quelque chose du Backpack, mais sous la forme
+  de **canaux RC standards**, indiscernables de n'importe quel autre canal radio : aucune API ou
+  capteur spécifique « Backpack » n'existe côté EdgeTX pour cela.
+- Gestion DVR (déclenchement d'enregistrement vidéo) : `BackpackDvrRecordingStateMSPOut()`, piloté
+  par un canal AUX configuré côté ELRS (`config.GetDvrAux()`), avec des délais paramétrables
+  (0/5/15/30/45/60/120 s avant/après le démarrage) — entièrement interne à ELRS, EdgeTX ne fait que
+  fournir la valeur brute du canal AUX utilisé comme déclencheur, sans savoir que ce canal sert au
+  DVR.
+- Opcodes MSP du protocole Backpack recensés dans `msptypes.h` : `0x0C`/`0x0D` (activer le WiFi du
+  backpack TX/VRX), `0x10` (demande de version), `0x11` (relais télémétrie CRSF), `0x30`/`0x31`
+  (config, mode télémétrie), et une plage dédiée `0x0300`-`0x030D` + `0x0383` pour le protocole
+  "backpack" complet (canal VRX, fréquence, état d'enregistrement, mode VRX, RSSI, tension batterie,
+  firmware, buzzer, élément OSD, activation head-tracking, données PTR).
+- Il existe deux variantes distinctes désignées dans le code : le **TX Backpack** (sur le module
+  radio, celui documenté ci-dessus dans `devBackpack.cpp`) et le **VRx Backpack** (côté
+  récepteur vidéo/lunettes, piloté par les mêmes opcodes MSP mais annoncé séparément via
+  `MSP_ELRS_SET_VRX_BACKPACK_WIFI_MODE`) — aucun fichier séparé `devBackpack` n'existe pour le VRx
+  dans cette arborescence ELRS ; sa configuration passe par les mêmes opcodes génériques listés
+  ci-dessus, négociés depuis le module TX.
+
+**Conclusion :** comme pour le VTX, le Backpack est une couche **entièrement propre à ELRS**, qui ne
+traverse jamais vers EdgeTX autrement que comme télémétrie CRSF relayée passivement (sans qu'EdgeTX
+sache qu'un Backpack existe) ou, en head-tracking, comme des canaux RC ordinaires.
+
 ---
 
 ## 5. Séquence de démarrage (boot) — à quelle fin, et comment
@@ -845,3 +895,10 @@ testées sans contrepartie CMake — un autre type de bug échapperait à cette 
   VBan, décodés d'une trame `GHST_DL_VTX_STAT`. Pour ELRS, le VTX n'est pas de la télémétrie mais un
   sous-menu de configuration générique ("VTX Administrator") dans le menu Lua dynamique. Betaflight
   ne transmet pas non plus de VTX via sa télémétrie CRSF.
+- 2026-12-18 — Ajout de la section 4.4 : vérification exhaustive (zéro occurrence) que le Backpack
+  ELRS n'existe nulle part dans le code EdgeTX. Documentation du mécanisme réel côté ELRS seul
+  (`devBackpack.cpp`, 520 lignes lues en entier) : relais passif de la télémétrie CRSF vers le
+  Backpack en MSP (`MSP_ELRS_BACKPACK_CRSF_TLM`), head-tracking injecté soit sur les canaux CRSF
+  existants soit publié vers EdgeTX comme une trame RC_CHANNELS_PACKED ordinaire, gestion DVR par
+  canal AUX, opcodes MSP complets listés depuis `msptypes.h`, et distinction TX Backpack / VRx
+  Backpack.
