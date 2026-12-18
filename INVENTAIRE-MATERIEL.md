@@ -75,43 +75,73 @@ en cas de passage à AM32.
 
 ## 5. Cadres, visserie et hélices (regroupés par cadre, vérifié betafpv.com/oscarliang.com)
 
-3 cadres Pavo de tailles différentes, chacun nativement conçu pour un Air Unit vidéo numérique
-(DJI O4 ou dérivé) — à ne pas confondre avec le P1/ArtLynk du Meteor75 Pro (section 7, écosystème
-séparé). Les packs de vis et hélices de la commande sont regroupés ci-dessous par cadre plutôt que
-par catégorie, avec le niveau de certitude de chaque rapprochement.
+Specs mécaniques des 3 cadres (dimensions/poids chiffrés, source betafpv.com — pages produit des
+cadres eux-mêmes, pas des fiches marketing des quads complets). Les packs de vis et hélices de la
+commande sont regroupés ci-dessous par cadre plutôt que par catégorie, avec le niveau de certitude
+de chaque rapprochement.
 
-### Pavo Femto Brushless Whoop Frame (O4 Air Unit Frame, Transparent Gray) — 1, wheelbase 75mm
+### Pavo Femto Brushless Whoop Frame (Transparent Gray) — 1
+
+| Spec | Valeur |
+|---|---|
+| Wheelbase | 75 mm |
+| Épaisseur plaque carbone | 2 mm |
+| Poids cadre | 20,2 g |
+| Poids whoop duct | 8,64 g |
+| Trou de fixation FC | 25,5 × 25,5 mm |
+| Trou de fixation moteur | 3 × M1,4, ø 6,6 mm |
+| Espacement de fixation caméra | 14 mm |
 
 - **Pack de vis** : BETAFPV Drone Screw Pack – Pavo Femto (1) — correspondance directe au nom.
-- **Hélice officielle confirmée** (betafpv.com, oscarliang.com) : Gemfan 1611 tri-pale (40mm).
-  **Aucune référence exacte « 1611 » dans la commande.** Les deux hélices 40mm achetées (Gemfan
-  40mm-4 1636, Gemfan 40mm-4 1609) sont du bon diamètre (40mm) mais annoncées **4 pales**, pas 3 —
-  à vérifier avant montage, ce n'est pas la pièce catalogue exacte recommandée par BETAFPV.
-- **Canopy probable, non confirmé** : « Canopy for O4 Air Unit » (Green) — le pack officiel Pavo
-  Femto inclut un « O4 Air Unit Bracket » de 1ʳᵉ génération (Top/Bottom Plate + DJI O4 Camera
-  Bracket), cohérent avec cette dénomination, mais l'intitulé exact de l'article commandé n'est
-  pas garanti identique à celui du catalogue BETAFPV.
+- **Hélice** : diamètre 40 mm, 3 pales, d'après la fiche produit du cadre. **Aucune référence à ce
+  diamètre/nombre de pales exact dans la commande.** Les deux hélices 40 mm achetées (Gemfan
+  40mm-4 1636, Gemfan 40mm-4 1609) sont du bon diamètre mais à **4 pales**, pas 3 — à vérifier
+  avant montage, ce n'est pas la référence catalogue indiquée pour ce cadre.
+- **Canopy probable, non confirmé** : « Canopy for O4 Air Unit » (Green) — espacement de fixation
+  caméra de ce cadre = 14 mm ; toute caméra (quelle que soit sa marque) dont l'espacement de
+  fixation correspond à 14 mm s'y loge mécaniquement. L'intitulé exact de l'article commandé n'est
+  pas garanti identique à celui du catalogue.
 
-### Pavo Pico II Brushless Whoop Frame (Transparent Gray) — 1, wheelbase 80mm
+### Pavo Pico II Brushless Whoop Frame (Transparent Gray) — 1
+
+| Spec | Valeur |
+|---|---|
+| Wheelbase | 80 mm |
+| Épaisseur plaque carbone | 1,5 mm |
+| Poids cadre | 19 g |
+| Trou de fixation FC | 25,5 × 25,5 mm |
+| Trou de fixation moteur | 3 × M1,4, ø 6,6 mm |
+| Taille logement batterie | 16 × 12,7 mm |
+| Espacement de fixation caméra | 14 mm |
 
 - **Pack de vis : absent de la commande.** Aucun des 3 packs de vis achetés ne nomme le Pico (II) —
-  le cadre est annoncé « 4-screw design » par BETAFPV (moins de vis que les autres), mais ça reste
-  un point ouvert à combler avant montage.
-- **Hélice officielle confirmée** (pyrodrone.com, "Recommended Parts" du Pavo Pico II) : GF 45mm
-  tri-pale — **correspond exactement** à l'article « Gemfan 45mm-3 » (gris, 1 lot) de la commande.
-- **Canopy probable, non confirmé** : l'un des « Canopy II for O4 Air Unit » (bracket de 2ᵉ
-  génération, partagé avec le Pavo20 Pro II ci-dessous) — impossible de départager lequel des deux
-  cadres à partir du seul nom de l'article.
+  le cadre s'assemble avec seulement 4 vis d'après sa fiche produit, mais ça reste un point ouvert
+  à combler avant montage.
+- **Hélice** : 45 mm, 3 pales, d'après les pièces recommandées du cadre — **correspond exactement**
+  à l'article « Gemfan 45mm-3 » (gris, 1 lot) de la commande.
+- **Canopy probable, non confirmé** : espacement de fixation caméra identique (14 mm) à celui du
+  Pavo Femto ci-dessus — l'un des « Canopy II for O4 Air Unit » de la commande peut convenir, mais
+  impossible de départager lequel des deux cadres à partir du seul nom de l'article.
 
-### Pavo20 Pro II Brushless Whoop Frame (O4 Air Unit Pro Frame, Transparent Grey) — 1, wheelbase 93,9mm
+### Pavo20 Pro II Brushless Whoop Frame (Transparent Grey) — 1
+
+| Spec | Valeur |
+|---|---|
+| Wheelbase | 93,9 mm |
+| Épaisseur plaque supérieure | 2 mm |
+| Poids cadre (avec bracket caméra) | 35,7 g |
+| Poids whoop duct | 17,8 g |
+| Trou de fixation FC | 26 × 26 mm |
+| Espacement de fixation caméra | 20 mm |
 
 - **Pack de vis** : BETAFPV Drone Screw Pack – Pavo20/Pavo20 Pro (1) — **non confirmé** que ce pack
   (sans suffixe « II ») couvre bien la révision « Pro II » réellement achetée ; à vérifier.
-- **Hélice officielle confirmée** (rcdrone.top, tableau constructeur ; pyrodrone.com) : Gemfan 2218
-  tri-pale (1,5mm). **Absente de la commande** : aucune des 6 références d'hélices achetées ne
-  correspond à ce code. Point à combler avant le premier vol de ce cadre précis.
-- **Canopy probable, non confirmé** : l'un des « Canopy II for O4 Air Unit » restants — même
-  réserve que pour le Pavo Pico II (impossible de départager les deux cadres par le nom seul).
+- **Hélice** : référence constructeur « 2218 », 3 pales, 1,5 mm d'axe, d'après le tableau de
+  spécifications du cadre. **Absente de la commande** : aucune des 6 références d'hélices achetées
+  ne correspond à ce code. Point à combler avant le premier vol de ce cadre précis.
+- **Canopy probable, non confirmé** : espacement de fixation caméra de 20 mm (différent des deux
+  cadres ci-dessus, qui sont à 14 mm) — l'un des « Canopy II for O4 Air Unit » restants peut
+  convenir, mais là encore sans certitude à partir du seul nom de l'article.
 
 ### Hélices restantes, non rattachées avec certitude à l'un des 3 cadres ci-dessus
 
