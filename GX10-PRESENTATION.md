@@ -229,7 +229,167 @@ flowchart TB
 
 ---
 
-## 6. Place dans mon stack FPV
+## 6. Inventaire technique exhaustif (composants, bus, broches)
+
+Source exhaustive : `board.h` (255 lignes, lu intégralement), `hal.h` (définitions bas niveau,
+lu intégralement), `gx10.json` (définition matérielle, lu intégralement).
+
+### 6.1 Cœur de calcul et mémoire
+
+| Élément | Détail |
+|---|---|
+| MCU | STM32H750xB (type STM32H7), cadencé à 480 MHz |
+| Flash programme totale | 16 Mo (`FLASHSIZE 0x1000000`) |
+| Bootloader | 64 Ko, à l'adresse `0x08000000` |
+| Firmware applicatif | adressé en XIP à `0x90000000` (exécuté depuis la flash QSPI externe) |
+| RAM Lua | 2 Mo max pour les bitmaps Lua, 6 Mo max au total pour les scripts Lua |
+| UID CPU | lu via `getCPUUniqueID()`, 26 caractères |
+
+### 6.2 Horloge, DMA et minuteries (timers) — vue d'ensemble
+
+| Timer | Fonction |
+|---|---|
+| TIM1 | Rétroéclairage écran (PWM) |
+| TIM2 | Bandeau LED (anneaux de gimbals) |
+| TIM3 | Moteur haptique (PWM) |
+| TIM5 | Module externe (génération d'impulsions, 32 bits) |
+| TIM7 | LED de statut (PWM) |
+| TIM8 | Port trainer |
+| TIM12 | Ordonnanceur du mixeur (tâche temps réel interne) |
+| TIM14 | Timer milliseconde système |
+| TIM17 | Molette rotative (encodeur) |
+
+| Canal DMA | Fonction |
+|---|---|
+| DMA1 Stream0 | Bandeau LED |
+| DMA1 Stream1 | Module interne (TX) |
+| DMA1 Stream2 | Microphone PDM (DFSDM1) |
+| DMA1 Stream3 | Télémétrie (RX) |
+| DMA1 Stream4 | Audio I2S |
+| DMA1 Stream5 | Module interne (RX) |
+| DMA1 Stream6 | Port série AUX (RX) |
+| DMA1 Stream7 | Télémétrie (TX) |
+| DMA2 Stream0 | ADC externe (batterie) |
+| DMA2 Stream1 | Écran LCD (TX SPI) |
+| DMA2 Stream2 | Écran LCD (RX SPI) |
+| DMA2 Stream4 | ADC principal (sticks/pots) |
+| DMA2 Stream5 | Module externe (RX USART) |
+| DMA2 Stream6 | Module externe (TX USART / timer) |
+| DMA2 Stream7 | Port série AUX (TX) |
+| SDMMC1/2 | DMA propre, géré séparément (carte SD) |
+
+### 6.3 Affichage et tactile
+
+| Élément | Bus / broches |
+|---|---|
+| Écran LCD IPS 320×240, 16 bits | SPI1, cadencé à 100 MHz |
+| Reset écran | PJ.12 |
+| Signal "Tearing Effect" (FMARK) | PI.04 |
+| Sélection registre/data (RS) | PB.03 |
+| Chip Select SPI | PA.04 |
+| Horloge SPI | PA.05 |
+| MOSI SPI | PA.07 |
+| Contrôleur tactile | Goodix GT911, bus **I2C_B2 = I2C1** (SDA PB.09, SCL PB.08, 400 kHz), interruption EXTI dédiée |
+
+### 6.4 Stockage
+
+| Élément | Détail |
+|---|---|
+| Flash QSPI interne | 16 Mo, broches CLK(PF.10), CS(PG.06), MISO(PF.09), MOSI(PF.08), WP(PF.07), HOLD(PF.06) |
+| Carte microSD principale | contrôleur **SDMMC1** |
+| Second lecteur SD | contrôleur **SDMMC2** avec détection de présence dédiée (PH.08) ; bus 4 bits : D0(PB.14) D1(PB.15) D2(PG.11) D3(PB.04), CLK(PD.06), CMD(PD.07) |
+
+### 6.5 Audio
+
+| Élément | Détail |
+|---|---|
+| Codec audio | TAS2505, sur **I2S2** (flux audio) + **SPI2** (contrôle), reset(PH.10), détection casque(PH.14) — partagé matériellement avec la radio TX15 selon le code |
+| Microphone | PDM (modèle LMD4737T261-04C02), horloge 1,6 MHz sur PD.03, données sur PE.04, capturé par **DFSDM1** (canal 3, filtre 0), suréchantillonnage ×100 → 16 kHz PCM |
+
+### 6.6 Bus I2C (2 bus distincts)
+
+| Bus logique | Contrôleur physique | Usage | Vitesse |
+|---|---|---|---|
+| I2C_B1 | I2C4 (SDA PD.13, SCL PD.12) | IMU (gyroscope/accéléromètre), adresse `0x6A` | 400 kHz |
+| I2C_B2 | I2C1 (SDA PB.09, SCL PB.08) | Contrôleur tactile Goodix GT911 | 400 kHz |
+
+### 6.7 Baies de modules RF (détail complet)
+
+| | Module interne (baie Nano) | Module externe (baie externe) |
+|---|---|---|
+| Rôle réel sur ma config | LR1121 / ExpressLRS (RX intégré) | Libre — dispo pour un second module RF |
+| Alimentation | PB.13 | PD.04 |
+| Liaison série | **USART6** (TX PG.14, RX PG.09, AF7) | **USART2** |
+| Liaison impulsions | — | **TIM5** (32 bits, canal 3, broches PA.02/PA.03) |
+| DMA | DMA1 Stream1 (TX) / Stream5 (RX) | DMA2 Stream6 (TX/timer) / Stream5 (RX) |
+| Commande marche/arrêt | `INTERNAL_MODULE_ON/OFF()` | `EXTERNAL_MODULE_ON/OFF()` |
+| Lecture d'état | toujours `false` (non lisible en hardware) | `IS_EXTERNAL_MODULE_ON()` lit réellement la broche PD.04 |
+| Débit CRSF interne par défaut | 1,87 Mbit/s (index 3) | — |
+| Taille FIFO | 512 octets | — |
+
+Module **Bluetooth** : commande séparée, `BLUETOOTH_MODULE_ON/OFF()` pilote une broche GPIO dédiée indépendante des deux baies ci-dessus (présent sur certaines variantes de la plateforme rm-h750, non confirmé utilisé sur GX10).
+
+### 6.8 Ports série additionnels
+
+| Port | Contrôleur | Broches | DMA |
+|---|---|---|---|
+| Télémétrie (interne) | USART1 | TX = PA.09, RX = non câblé (`GPIO_UNDEF`) | DMA1 Stream7 (TX) / Stream3 (RX) |
+| AUX série | USART3 | TX = PB.10, RX = PB.11, alim = PE.06 | DMA2 Stream7 (TX) / DMA1 Stream6 (RX) |
+| Port Trainer | TIM8 (câblage détaillé non exposé dans hal.h au-delà du timer) | — | — |
+| Connecteur S.Port update | **absent** (`HAS_SPORT_UPDATE_CONNECTOR() == false`) | — | — |
+
+### 6.9 Entrées physiques (exhaustif)
+
+| Catégorie | Détail |
+|---|---|
+| Sticks (gimbals Hall X4 V2) | RH=PA.06(ADC1 CH3), RV=PC.03(CH13), LV=PC.04(CH4), LH=PC.05(CH8) |
+| Sliders | POT1=PC.01(CH11), POT2=PB.01(CH5) |
+| Interrupteurs classiques SA-SH (8) | A(2POS,PJ.04), B(3POS,PJ.03/PJ.02), C(3POS,PK.04/PK.05), D(2POS,PK.03), E(3POS,PJ.01/PJ.00), F(3POS,PJ.14/PJ.15), G(2POS,PJ.05), H(2POS,PK.06) |
+| Boutons programmables RGB SW1-SW6 (CFS) | SW1=PI.15, SW2=PI.12, SW3=PI.13, SW4=PI.14, SW5=PI.09, SW6=PK.07 |
+| Touches physiques (7) | EXIT(PG.03), ENTER(PG.12), PAGEUP(PG.07), PAGEDN(PA.08), MDL(PE.03), TELE(PG.02), SYS(PB.02) |
+| Trims (4, détection inc/dec = 8 broches) | LHL(PJ.06)/LHR(PJ.07), LVD(PJ.09)/LVU(PJ.10), RHL(PK.00)/RHR(PJ.11), RVD(PK.01)/RVU(PK.02) |
+| Molette rotative | pilotée par TIM17 |
+| Combinaison de verrouillage clavier | SYS + MDL |
+| IMU | I2C_B1 (I2C4), adresse 0x6A |
+
+### 6.10 Sorties et retours utilisateur
+
+| Élément | Détail |
+|---|---|
+| Rétroéclairage écran | PWM via TIM1, 100 niveaux (1 à 100), option "forcé allumé" |
+| LED bandeau gimbals | 2×10 LED adressables, piloté par TIM2 |
+| LED des 6 boutons CFS | 1 LED par bouton |
+| LED de statut RVB | pilotée par TIM7 |
+| Moteur haptique | PWM via TIM3 |
+
+### 6.11 Alimentation et énergie
+
+| Élément | Détail |
+|---|---|
+| Batteries | 2×18650 Li-ion |
+| Seuils batterie (logiciel) | Alerte 7,4 V · Minimum 6,8 V · Maximum 8,6 V |
+| Pont diviseur de tension VBAT | R1 = 100 kΩ / R2 = 32 kΩ, chute MOSFET = 0 mV |
+| Mesure VBAT | ADC3 (ADC_EXT), canal dédié |
+| Mesure pile RTC | ADC3, canal `VBAT` séparé |
+| Interrupteur d'alimentation (soft power) | PA.01 (détection appui), PH.12 (maintien de l'alim.) |
+| Chargeur USB | broche PD.11, activation charge PB.12 (logique inversée) |
+| USB | natif, D+/D- sur GPIOA, détection VBUS sur GPIOH |
+| Délai d'allumage | 1 seconde (anti-rebond au démarrage) |
+
+### 6.12 Ce que révèle ce niveau de détail par rapport aux fiches produit
+
+- Les fiches commerciales ne mentionnent ni le **second lecteur microSD (SDMMC2)**, ni le fait que
+  l'audio partage son câblage avec la **TX15**, ni les **deux chemins de données distincts** du
+  module externe (USART2 **et** TIM5).
+  Ces trois points ne sont visibles que dans le code source.
+- Le **module interne ne peut pas remonter son état d'alimentation** côté logiciel
+  (`IS_INTERNAL_MODULE_ON()` renvoie toujours `false`) — contrairement au module externe, dont
+  l'état réel est lisible sur sa broche GPIO.
+- La **GX10 n'a pas de connecteur S.Port update**, confirmé noir sur blanc par le firmware.
+
+---
+
+## 7. Place dans mon stack FPV
 
 ```
 GX10 (EdgeTX + ELRS interne)
@@ -246,7 +406,7 @@ modèles, et émet la liaison ELRS reçue ensuite par la Matrix 1S.
 
 ---
 
-## 7. Sources
+## 8. Sources
 
 - Fichiers du code source EdgeTX (submodule `edgetx`, version `v3.0.0-rc1`) : `radio/src/boards/hw_defs/gx10.json`, `radio/src/boards/rm-h750/board.h`, `radio/src/targets/gx10/hal.h`
 - [Review complète RadioMaster GX10 — Oscar Liang](https://oscarliang.com/radiomaster-gx10/)
