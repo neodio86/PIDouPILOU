@@ -152,7 +152,123 @@ portrait** (320×480). Une seule base de code gère donc, selon l'appareil, les 
   malgré la consultation des manuels officiels FrSky (hébergés sur frsky-rc.com), aucun ne publie
   cette donnée — seule la résolution en pixels y est documentée.
 
-## 6. Sources
+## 6. Comparatif matériel complet (hors écran) : CPU, interrupteurs, boutons, gyroscope, LED, molette
+
+Au-delà de l'écran, chaque fichier `radio/src/boards/hw_defs/<cible>.json` déclare l'intégralité
+des entrées/sorties physiques et des capteurs de l'appareil. Extraction exhaustive, code-only,
+sur les 62 fichiers : fréquence CPU réelle (`timers.cpu_freq`, en Hz — pas seulement le nom de la
+puce), nombre d'interrupteurs (`switches`), de boutons physiques (`keys`), de manches (`adc_inputs`
+de type `STICK`), de sliders/potentiomètres (`adc_inputs` de type `FLEX`), de trims (`trims`),
+présence d'un gyroscope (`imu`), d'anneaux LED autour des manches (`leds.bling_groups`), d'une
+molette rotative (`rotenc`) et d'un écran tactile (`touch`, déjà vu en section 5).
+
+| Appareil | CPU (MHz) | Interrupteurs | Boutons | Manches | Sliders/pots | Trims | Gyroscope | Anneaux LED | Molette | Tactile |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Flysky ST16 | 480 | 16 | 3 | 4 | 4 | 4 | Oui | Oui | Oui | Oui |
+| HelloRadioSky V15 | 480 | 12 | 7 | 4 | 2 | 4 | Oui | Non | Oui | Oui |
+| Jumper T15 H7 | 480 | 12 | 6 | 4 | 2 | 4 | Non | Non | Oui | Oui |
+| Jumper T15 Pro | 480 | 12 | 6 | 4 | 2 | 4 | Non | Non | Oui | Oui |
+| Jumper T18 H7 | 480 | 14 | 6 | 4 | 4 | 6 | Non | Non | Oui | Oui |
+| Jumper T22 | 480 | 18 | 6 | 4 | 6 | 4 | Non | Non | Oui | Oui |
+| **RadioMaster GX10** | **480** | **14** | **7** | **4** | **2** | **4** | **Oui** | **Oui** | **Oui** | **Oui** |
+| RadioMaster GX15 | 480 | 16 | 7 | 4 | 6 | 6 | Oui | Oui | Oui | Oui |
+| RadioMaster TX15 | 480 | 12 | 7 | 4 | 2 | 4 | Oui | Oui | Oui | Oui |
+| RadioMaster TX16S MK3 | 480 | 16 | 7 | 4 | 6 | 6 | Oui | Oui | Oui | Oui |
+| Senduwing H17 | 480 | 10 | 7 | 4 | 7 | 4 | Non | Non | Oui | Oui |
+| Flysky PA01 | 400 | 10 | 5 | 4 | 2 | 4 | Oui | Non | Oui | Oui |
+| HelloRadioSky V12 | 400 | 10 | 7 | 4 | 2 | 4 | Non | Non | Oui | Non |
+| iFlight Commando 14 | 400 | 6 | 8 | 4 | 4 | 4 | Oui | Non | Oui | Oui |
+| BETAFPV NexRadio 14 | 248 | 6 | 6 | 4 | 4 | 4 | Non | Non | Oui | Non |
+| Fatfish F16 | 168 | 8 | 7 | 4 | 9 | 6 | Non | Non | Oui | Oui |
+| Flysky EL18 | 168 | 8 | 2 | 4 | 2 | 4 | Non | Non | Non | Oui |
+| Flysky NB4+ | 168 | 2 | 2 | 2 | 2 | 2 | Non | Non | Oui | Oui |
+| Flysky NV14 | 168 | 8 | 2 | 4 | 2 | 4 | Non | Non | Non | Oui |
+| Flysky PL18 | 168 | 8 | 0 | 4 | 5 | 8 | Non | Non | Non | Oui |
+| Flysky PL18EV | 168 | 8 | 0 | 4 | 9 | 8 | Non | Non | Non | Oui |
+| Flysky PL18U | 168 | 8 | 2 | 4 | 5 | 6 | Non | Non | Non | Oui |
+| FrSky X10/X10S | 168 | 10 | 6 | 4 | 9 | 6 | Non | Non | Oui | Oui |
+| FrSky X10/X10S Express | 168 | 10 | 6 | 4 | 9 | 6 | Non | Non | Oui | Oui |
+| FrSky X12S | 168 | 10 | 7 | 4 | 9 | 6 | Non | Non | Oui | Oui |
+| FrSky X7/X7S Access | 168 | 7 | 4 | 4 | 2 | 4 | Non | Non | Oui | Non |
+| FrSky X9D+ 2019 | 168 | 9 | 4 | 4 | 4 | 4 | Non | Non | Oui | Non |
+| FrSky X9E | 168 | 18 | 4 | 4 | 8 | 4 | Non | Non | Oui | Non |
+| HelloRadioSky V14 | 168 | 6 | 7 | 4 | 3 | 4 | Non | Non | Oui | Non |
+| HelloRadioSky V14LCD | 168 | 6 | 7 | 4 | 3 | 4 | Non | Non | Oui | Non |
+| HelloRadioSky V16 | 168 | 10 | 7 | 4 | 9 | 6 | Non | Non | Oui | Oui |
+| Jumper Bumblebee | 168 | 14 | 4 | 4 | 2 | 4 | Non | Non | Oui | Non |
+| Jumper T-Pro S | 168 | 6 | 4 | 4 | 2 | 4 | Non | Non | Oui | Non |
+| Jumper T-Pro V2 | 168 | 14 | 4 | 4 | 2 | 4 | Non | Non | Oui | Non |
+| Jumper T12 MAX | 168 | 6 | 4 | 4 | 2 | 4 | Non | Non | Oui | Non |
+| Jumper T14 | 168 | 6 | 4 | 4 | 2 | 4 | Non | Non | Oui | Non |
+| Jumper T15 | 168 | 12 | 6 | 4 | 2 | 4 | Non | Non | Oui | Oui |
+| Jumper T16 | 168 | 10 | 6 | 4 | 9 | 6 | Non | Non | Oui | Oui |
+| Jumper T18 | 168 | 10 | 6 | 4 | 9 | 6 | Non | Non | Oui | Oui |
+| Jumper T20 | 168 | 16 | 4 | 4 | 6 | 8 | Non | Non | Oui | Non |
+| Jumper T20 V2 | 168 | 16 | 4 | 4 | 6 | 8 | Non | Non | Oui | Non |
+| RadioMaster Boxer | 168 | 6 | 7 | 4 | 3 | 4 | Non | Non | Oui | Non |
+| RadioMaster GX12 | 168 | 14 | 7 | 4 | 4 | 4 | Non | Non | Oui | Non |
+| RadioMaster MT12 | 168 | 4 | 7 | 2 | 4 | 5 | Non | Non | Oui | Non |
+| RadioMaster Pocket | 168 | 5 | 7 | 4 | 1 | 4 | Non | Non | Oui | Non |
+| RadioMaster TX12 Mark II | 168 | 6 | 7 | 4 | 2 | 4 | Non | Non | Oui | Non |
+| RadioMaster TX16S | 168 | 10 | 7 | 4 | 9 | 6 | Non | Non | Oui | Oui |
+| RadioMaster Zorro | 168 | 8 | 7 | 4 | 2 | 4 | Non | Non | Oui | Non |
+| iFlight Commando 8 | 168 | 4 | 8 | 4 | 0 | 4 | Non | Non | Non | Non |
+| BETAFPV LR3PRO | 120 | 4 | 6 | 4 | 0 | 4 | Non | Non | Non | Non |
+| FrSky X-Lite | 120 | 4 | 7 | 4 | 2 | 4 | Non | Non | Non | Non |
+| FrSky X-Lite S/PRO | 120 | 6 | 7 | 4 | 2 | 4 | Non | Non | Non | Non |
+| FrSky X7/X7S | 120 | 8 | 4 | 4 | 2 | 4 | Non | Non | Oui | Non |
+| FrSky X9-Lite | 120 | 5 | 4 | 4 | 1 | 4 | Non | Non | Oui | Non |
+| FrSky X9-Lite S | 120 | 7 | 4 | 4 | 1 | 4 | Non | Non | Oui | Non |
+| FrSky X9D | 120 | 8 | 6 | 4 | 4 | 4 | Non | Non | Non | Non |
+| FrSky X9D+ | 120 | 8 | 6 | 4 | 5 | 4 | Non | Non | Non | Non |
+| Jumper T-Lite | 120 | 4 | 6 | 4 | 0 | 4 | Non | Non | Non | Non |
+| Jumper T-Pro | 120 | 12 | 4 | 4 | 2 | 4 | Non | Non | Oui | Non |
+| Jumper T12 | 120 | 8 | 6 | 4 | 2 | 4 | Non | Non | Non | Non |
+| RadioMaster T8 | 120 | 4 | 8 | 4 | 0 | 4 | Non | Non | Non | Non |
+| RadioMaster TX12 | 120 | 8 | 7 | 4 | 2 | 4 | Non | Non | Oui | Non |
+
+*(un `trainer` filaire — `trainer_in`/`trainer_out` — est déclaré dans les 62 fichiers sans
+exception : c'est, avec les 4 manches, la seule caractéristique strictement universelle de toute
+la gamme EdgeTX.)*
+
+### Ce que révèle ce comparatif
+
+- **La fréquence CPU réelle ne suit pas seulement le nom de la puce** : la GX10, la GX15, la TX15,
+  la TX16S MK3, le T15 H7/Pro, le T18 H7, le T22 et le ST16 tournent tous sur le même
+  **STM32H750xB à 480 MHz**, mais la **PA01, la V12 et la Commando 14 utilisent la même puce
+  STM32H750xB bridée à 400 MHz** dans leur propre `hw_defs` — une différence de 80 MHz (soit -17 %)
+  entre appareils strictement identiques au niveau silicium, confirmée uniquement par le champ
+  `timers.cpu_freq` du code, invisible si l'on s'arrête au seul nom de la puce.
+- **Le gyroscope (`imu`) n'est présent que sur 8 appareils sur 62** : ST16, GX10, GX15, TX15,
+  TX16S MK3, V15, PA01 et Commando 14 — et uniquement des appareils H7 à 400 ou 480 MHz. Mais ce
+  n'est pas automatique sur tout le segment H7 : le T15 H7, le T15 Pro, le T18 H7, le T22 et la V12
+  (tous aussi des STM32H750xB) **n'ont pas de gyroscope déclaré dans leur `hw_defs`**, confirmant
+  que la présence de l'IMU est un choix matériel par appareil, pas une conséquence automatique de
+  la puce H7.
+- **Les anneaux LED "bling" autour des manches sont un signe distinctif très restreint** : seuls
+  5 appareils sur 62 les ont — ST16, GX10, GX15, TX15 et TX16S MK3 — soit exactement le haut de
+  gamme tactile RadioMaster/Flysky le plus récent. Même la PA01, la V12 ou le T15 Pro, pourtant
+  tactiles et sur la même carte H7, n'en ont pas.
+- **La molette rotative (`rotenc`) est absente d'exactement deux groupes d'appareils** : (1) les
+  radios tactiles où la navigation se fait entièrement au doigt — PL18, PL18EV, PL18U, NV14, EL18
+  — et (2) une poignée d'appareils d'entrée de gamme anciens/minimalistes — Commando 8, LR3PRO,
+  T-Lite, X-Lite, X-Lite S/PRO, X9D, X9D+, Jumper T12. La GX10, elle, a une molette malgré son
+  écran tactile : les deux modes de navigation coexistent chez RadioMaster.
+- **Le port trainer filaire est la seule caractéristique vraiment universelle** de toute la gamme
+  EdgeTX déclarée dans le code : présent sans exception dans les 62 fichiers `hw_defs`, qu'il
+  s'agisse d'une Taranis X9D de 2014 ou d'une TX16S MK3 de 2026.
+- **La GX10 se situe nettement au-dessus de la médiane en nombre d'interrupteurs** (14, pour une
+  médiane sur les 62 appareils d'environ 8) et **au maximum de boutons physiques pour sa catégorie**
+  (7, à égalité avec la plupart du haut de gamme RadioMaster/FrSky, derrière seulement Commando 8
+  et Commando 14 qui en ont 8) — mais reste **en bas de l'échelle pour les sliders/potentiomètres**
+  (2, contre un maximum de 9 sur F16/PL18EV/T16/T18/TX16S/X10/X12S/V16) : cohérent avec son format
+  gamepad compact, qui privilégie les interrupteurs assignables aux sliders.
+- **Les extrêmes de la gamme** : minimum absolu d'interrupteurs, la Flysky NB4+ avec 2 (et
+  seulement 2 manches, pas 4 — c'est un appareil dédié voiture/bateau, pas avion/drone) ; maximum,
+  le Jumper T22 et la FrSky X9E à égalité avec 18. Minimum de boutons physiques, 0, sur PL18 et
+  PL18EV (navigation 100 % tactile) ; maximum, 8, sur Commando 8 et Commando 14.
+
+## 7. Sources
 
 - [RadioMaster GX10 Radio Controller](https://radiomasterrc.com/products/gx10-radio-controller) — écran 2,8" IPS 320×240 `[officiel]`
 - [RadioMaster TX16S Hall Radio Controller](https://www.radiomasterrc.com/products/tx16s-hall-radio-controller) — écran 4,3" IPS 480×272 `[officiel]`
