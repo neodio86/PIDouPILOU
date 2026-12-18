@@ -73,6 +73,29 @@ en cas de passage à AM32.
 |---|---|
 | RCinpower GTS V3 1003 18000Kv | 5 |
 
+**Specs confirmées (manuel RCinpower, rotorama.com, rcdrone.top)** : stator 10mm × 3mm, axe 1,5mm,
+alimentation **1S uniquement** (3,7V, 18000KV), **trou de fixation double** : soit 3 vis M1,4 sur
+un cercle de 6,6mm de rayon, soit vis M2 avec un espacement de 9mm — deux patrons de perçage selon
+le cadre.
+
+**Compatibilité mécanique avec les cadres (section 5)** :
+- Pavo Femto (trou moteur 3×M1,4, ø6,6mm) et Pavo Pico II (idem) : **patron de perçage compatible**
+  (3×M1,4/6,6mm).
+- Pavo20 Pro II (trou moteur 4×M2, ø9mm) : **patron de perçage compatible** également (l'autre
+  perçage du même moteur, M2/9mm).
+- Meteor75 Pro P1 : trou de fixation moteur **non trouvé** pour ce modèle précis — non vérifiable.
+
+**Mais incompatibilité électrique probable** : ce moteur est annoncé **1S uniquement** par son
+propre manuel, alors que les 3 cadres Pavo achetés sont conçus pour des tensions plus élevées —
+Pavo Femto et Pavo Pico II sont vendus en version **2S**, et le Pavo20 Pro II en **3S/4S**. Seul
+le Meteor75 Pro P1 utilise un FC explicitement **« 1S »** (Matrix 1S 3IN1, section 3), ce qui en
+ferait la cible électrique la plus cohérente pour ce moteur — mais ce quad est acheté déjà monté
+avec ses propres moteurs (1102, 22000KV, section 5), donc ces 1003 ne remplaceraient ces moteurs
+d'origine que si un remontage est prévu. **Non vérifié** : si ces moteurs sont destinés à un
+5ᵉ build 1S non documenté dans cette commande, ou à remplacer les moteurs d'un des 4 cadres
+existants (auquel cas la tension d'alimentation réelle de ce cadre devrait être revue en
+conséquence).
+
 ## 5. Cadres, visserie et hélices (regroupés par cadre, vérifié betafpv.com/oscarliang.com)
 
 Specs mécaniques des 3 cadres (dimensions/poids chiffrés, source betafpv.com — pages produit des
@@ -275,3 +298,7 @@ Betaflight). Le dissipateur alu est probablement destiné au Matrix FC/ESC ou à
 - Spec officielle BETAFPV (pas seulement comparative) de l'hélice du Meteor75 Pro P1, et trou de
   fixation moteur / espacement de fixation caméra de ce quad — non trouvés dans les fiches
   consultées pour ce modèle précis (section 5).
+- Destination réelle des 5 moteurs RCinpower GTS V3 1003 18000KV (section 4) : patron de perçage
+  compatible avec les 4 cadres, mais moteur annoncé **1S uniquement** alors que 3 des 4 cadres
+  achetés sont en 2S/3S/4S — à clarifier si un 5ᵉ build 1S est prévu ou si un des cadres existants
+  sera reconfiguré en 1S.
