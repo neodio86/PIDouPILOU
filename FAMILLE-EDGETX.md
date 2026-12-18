@@ -332,7 +332,72 @@ le `CMakeLists.txt`.
 | `jumper-h750` | **Deux fichiers pilotes cohabitent** : `lcd_driver.cpp` générique pour T15 H7/T15 Pro/T22 (tous 480×320), `lcd_driver_480x272.cpp` spécifique pour T18 H7 (480×272) — la ligne de partage suit exactement la résolution, confirmée via `CMakeLists.txt` de chaque cible |
 | `helloradio-h750`, `senduwing-h750`, `st16`, `c14`, `pa01`, `pl18` | Un seul `lcd_driver.cpp` générique, paramétré par les champs `display.lcd_w`/`lcd_h` du `hw_defs` propre à chaque appareil |
 
-## 8. Sources
+## 8. Autres éléments révélés par le code (Bluetooth, antenne, mémoire, stockage)
+
+En poursuivant la lecture des `CMakeLists.txt` et des `hal.h` de chaque cible, au-delà des puces
+d'interface (section 7), plusieurs faits matériels supplémentaires, purement code-only :
+
+### 8.1 Bluetooth — natif, optionnel, ou en conflit de ressource UART
+
+| Statut Bluetooth | Appareils |
+|---|---|
+| **Activé en dur** (`set(BLUETOOTH ON)`, pas une option) | FrSky Horus X10 (original), X10 Express, X12S |
+| **Option de build à OFF par défaut** (`option(BLUETOOTH ... OFF)`) — le matériel peut le supporter mais ce n'est pas compilé par défaut | Jumper T15 (original), T16, T18, Fatfish F16, HelloRadioSky V16 |
+| **Partage le même UART que le port série AUX2** (mutuellement exclusif dans le code : `if(BLUETOOTH) set(AUX2_SERIAL OFF) ...`) | RadioMaster TX16S MK3 (famille `rm-h750`) |
+| Aucune mention Bluetooth trouvée dans le `CMakeLists.txt` | Tous les autres appareils, y compris la GX10 |
+
+### 8.2 Sélection d'antenne externe par commutateur matériel
+
+Un seul flag explicite (`EXTERNAL_ANTENNA`), avec un commentaire de code sans ambiguïté sur son
+rôle :
+
+- **FrSky Horus X10** (original) : `set(EXTERNAL_ANTENNA ON)`
+- **HelloRadioSky V12** : `set(EXTERNAL_ANTENNA ON)` avec le commentaire explicite dans le code :
+  *"Handset supports external antenna selection via hardware GPIO switch"*
+
+Aucun autre appareil de toute la gamme (GX10 incluse) ne déclare ce flag — la sélection d'antenne
+externe par commutateur matériel (diversité d'antenne gérée côté radio, indépendamment du module RF
+lui-même) est donc une particularité rare, limitée à ces deux appareils précis.
+
+### 8.3 Capacité de mémoire flash QSPI — une fracture nette, même entre appareils H7 identiques
+
+Le champ `QSPI_FLASH_SIZE` de `hal.h` (déjà évoqué en section 2 de `GX10-PRESENTATION.md` pour la
+GX10 seule) révèle, une fois comparé sur toute la gamme H7, une fracture nette qui ne suit **pas**
+la puce CPU :
+
+| Taille QSPI adressable | Appareils (tous STM32H750xB) |
+|---|---|
+| **16 Mo** (`0x1000000`) | GX10, GX15, TX15, TX16S MK3, T15 H7, T15 Pro, T18 H7, T22, HelloRadioSky V15, Senduwing H17 |
+| **8 Mo** (`0x800000`) | Flysky ST16, iFlight Commando 14, Flysky PA01, HelloRadioSky V12 |
+
+→ Deux appareils du même fabricant (HelloRadioSky V12 et V15) utilisent la **même puce STM32H750xB**
+mais une fenêtre QSPI deux fois plus petite pour le V12 (8 Mo) que pour le V15 (16 Mo) — confirmé
+uniquement par leurs `hal.h` respectifs, invisible dans toute fiche commerciale.
+
+### 8.4 Carte SD double (SDMMC1 + SDMMC2) — réservée à une poignée d'appareils
+
+Le champ `SD2_SDIO`/`SDMMC2` de `hal.h` (déjà détaillé pour la GX10 en section 6.4 de
+`GX10-PRESENTATION.md`) n'existe, sur l'ensemble de la gamme, que pour :
+
+**GX10, GX15, TX15, TX16S MK3** (famille `rm-h750`) **et Senduwing H17**.
+
+Tous les autres appareils H7 vérifiés individuellement — T15 H7, T15 Pro, T18 H7, T22 (`jumper-h750`),
+ST16, Commando 14, PA01, V12, V15 — n'ont **qu'un seul emplacement SD** (`SDMMC1` seul, aucune trace
+de `SDMMC2` dans leur `hal.h`). La carte SD secondaire (avec détection de présence indépendante)
+est donc un marqueur matériel du haut de gamme RadioMaster + H17, pas une généralité de la plateforme H7.
+
+### 8.5 Confirmation : aucune puce RF (LR1121, SX128x...) n'apparaît nulle part dans le code EdgeTX
+
+Recherche exhaustive (`grep -r`) de "LR1121", "SX1281", "SX1280" et "GEMINI" dans tout le dépôt
+`edgetx` : **aucune occurrence**, y compris pour la GX10, la GX15 ou la GX10 MAX dont les fiches
+officielles citent pourtant ces puces. Cela confirme, au niveau du code et non plus seulement de
+l'architecture (déjà posé en section 8.3 de `GX10-PRESENTATION.md`), qu'EdgeTX ignore totalement
+l'identité de la puce RF embarquée dans le module interne : le firmware ne voit qu'un protocole
+(`CROSSFIRE`, `XJT_PXX1`...) via `hal/module_port.cpp`, jamais une référence de composant RF — cette
+information (LR1121, SX1281 Gemini, etc.) n'existe que dans le firmware ExpressLRS qui tourne sur
+le module lui-même, un projet de code totalement séparé.
+
+## 9. Sources
 
 - [RadioMaster GX10 Radio Controller](https://radiomasterrc.com/products/gx10-radio-controller) — écran 2,8" IPS 320×240 `[officiel]`
 - [RadioMaster TX16S Hall Radio Controller](https://www.radiomasterrc.com/products/tx16s-hall-radio-controller) — écran 4,3" IPS 480×272 `[officiel]`
