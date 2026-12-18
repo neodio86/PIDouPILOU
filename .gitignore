@@ -1,0 +1,58 @@
+# node.js npm related
+
+# no trailing slash: also ignores a node_modules symlink (worktrees linked to a shared install)
+node_modules
+npm-debug.log*
+
+# App Build process
+cache/
+apps/
+dist/
+debug/
+# ...but not the MSP debug tools' source folder
+!src/js/msp/debug/
+release/
+testresults/
+.eslintcache
+
+# OSX
+.DS_store
+
+# artefacts for Visual Studio Code
+.vscode/*
+!.vscode/extensions.json
+
+# Visual Studio
+.vs/
+
+# NetBeans
+nbproject/
+
+# IntelliJ
+.idea
+
+# Eclipse
+.project
+.settings/
+test-results-junit/
+/src/package.json
+
+# Capacitor config file, we generate it at runtime
+capacitor.config.json
+
+# Ignore Gradle project-specific cache directory
+.gradle
+
+# Ignore Gradle build output directory
+build
+
+# Ignore Capacitor Android build output directories for local plugins
+capacitor-plugins/*/android/bin/
+
+# Auto-generated type declarations for Nuxt UI
+auto-imports.d.ts
+components.d.ts
+
+/*.pem
+/CLAUDE.md
+/.claude
