@@ -62,7 +62,81 @@ vérifier la compatibilité LR1121 et la procédure de mise à jour spécifique 
 
 ---
 
-## 4. Place dans mon stack FPV
+## 4. Description d'après le code source EdgeTX
+
+Cette section n'est plus basée sur des fiches produit, mais directement sur le fichier de
+définition matérielle utilisé par le firmware pour compiler la cible GX10 :
+`radio/src/boards/hw_defs/gx10.json` (vérifié sur la version `v3.0.0-rc1` intégrée).
+
+### 4.1 Identité et puce
+
+| Champ (code) | Valeur |
+|---|---|
+| `identity.manufacturer` / `model` | RadioMaster / GX10 |
+| `hardware.cpu` | `STM32H750xB` |
+| `timers.cpu_freq` | 480 000 000 Hz — le STM32H750 tourne à **480 MHz** |
+| `hardware.has_ext_module_support` | `true` — baie de module externe supportée |
+| `hardware.has_int_module_support` | `true` — module RF interne (le LR1121/ELRS) supporté |
+
+### 4.2 Écran et tactile
+
+| Champ (code) | Valeur |
+|---|---|
+| `display.lcd_w` / `lcd_h` | 320 × 240 px |
+| `display.lcd_depth` | 16 bits (65 536 couleurs) |
+| `touch.touch_i2c_bus` | I2C_Bus_2 |
+| Contrôleur tactile (déduit du driver associé, `tp_gt911.cpp`) | **Goodix GT911** |
+
+### 4.3 Entrées physiques (sticks, interrupteurs, trims)
+
+| Élément | Détail tiré du code |
+|---|---|
+| Sticks (gimbals) | 4 entrées analogiques `LH`, `LV`, `RV`, `RH` sur ADC dédié, dont 2 inversées en logiciel (`LV`, `RV`) |
+| Potentiomètres/sliders | 2 entrées `FLEX` (`SL1`, `SL2`), affichées comme sliders par défaut |
+| Interrupteurs nommés (SA à SH) | 8 interrupteurs : 4 à 2 positions (SA, SD, SG, SH) et 4 à 3 positions (SB, SC, SE, SF) |
+| Interrupteurs "CFS" (SW1 à SW6) | 6 interrupteurs supplémentaires marqués `is_cfs: true` — ce sont très probablement les **6 boutons RGB programmables** évoqués dans les fiches produit |
+| Touches de navigation | 7 touches physiques : EXIT, ENTER, PAGEUP, PAGEDN, MDL (modèle), TELE (télémétrie), SYS |
+| Molette rotative | encodeur rotatif dédié (`rotenc`), sur timer TIM17 |
+| Trims | 4 trims (T1 à T4), chacun avec un contact incrément/décrément séparé |
+| Combo de verrouillage clavier | `KEY_SYS` + `KEY_MODEL` (confirme la fonction "lock" évoquée dans le changelog EdgeTX) |
+
+### 4.4 Capteur de mouvement (IMU) et retour haptique
+
+| Champ (code) | Valeur |
+|---|---|
+| `imu.imu_i2c_bus` | I2C_Bus_1, adresse `0x6A` |
+| `imu.imu_invert_x` / `imu_invert_y` | Axes X et Y inversés en logiciel |
+| `haptic.haptic_pwm` | `true` — retour haptique piloté en PWM (TIM3) |
+
+**Commentaire :** la présence d'un IMU (gyroscope/accéléromètre) confirme que la GX10 supporte le
+pilotage par inclinaison de la radio (fonction gyro EdgeTX), en plus des sticks classiques.
+
+### 4.5 Éclairage LED
+
+| Champ (code) | Valeur |
+|---|---|
+| `leds.led_strip_length` | 34 LED adressables au total |
+| `leds.bling_groups` | 2 groupes de 10 LED chacun, nommés `gimbal_left` et `gimbal_right` — **les anneaux lumineux autour des gimbals** |
+| `leds.cfs_led_strip_length` | 6 LED, une par bouton CFS (les 6 boutons RGB programmables) |
+| `leds.status_leds` | LED de statut RVB séparée (rouge/vert/bleu sur GPIOI) |
+
+### 4.6 Connectique et alimentation
+
+| Champ (code) | Valeur |
+|---|---|
+| `usb.*` | USB géré en natif sur GPIOA (D+/D-) et GPIOH (VBUS) |
+| `trainer.*` | Port trainer (entrée ET sortie), avec détection de branchement dédiée (`trainer_detect_gpio`) |
+| `adc_inputs` → `VBAT` | Mesure de tension batterie sur ADC externe dédié |
+| `adc_inputs` → `RTC_BAT` | Supervision séparée de la pile de sauvegarde RTC (horloge interne) |
+
+**Synthèse :** le fichier de définition matérielle confirme et affine toutes les informations des
+fiches produit — avec en plus des détails absents de la documentation commerciale, comme la
+présence d'un IMU (gyro), le contrôleur tactile exact (Goodix GT911), la fréquence réelle du CPU
+(480 MHz) et le détail précis de l'éclairage RGB (34 LED pilotées individuellement).
+
+---
+
+## 5. Place dans mon stack FPV
 
 ```
 GX10 (EdgeTX + ELRS interne)
@@ -79,8 +153,9 @@ modèles, et émet la liaison ELRS reçue ensuite par la Matrix 1S.
 
 ---
 
-## 5. Sources
+## 6. Sources
 
+- Fichier de définition matérielle du code source : `edgetx/radio/src/boards/hw_defs/gx10.json` (submodule `edgetx`, version `v3.0.0-rc1`)
 - [Review complète RadioMaster GX10 — Oscar Liang](https://oscarliang.com/radiomaster-gx10/)
 - [Fiche produit n-factory.de (version EU LBT)](https://n-factory.de/RadioMaster-GX10-ELRS-Radio-Controller-EU-LBT-Grey)
 - [Présentation we are fpv (FR)](https://www.wearefpv.fr/radiomaster-gx10-gx10-max-20261111/)
