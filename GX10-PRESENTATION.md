@@ -602,10 +602,20 @@ modèles, et émet la liaison ELRS reçue ensuite par la Matrix 1S.
 
 ## 10. Sources
 
-- Fichiers du code source EdgeTX (submodule `edgetx`, version `v3.0.0-rc1`) : `radio/src/boards/hw_defs/gx10.json`, `radio/src/boards/rm-h750/board.h`, `radio/src/targets/gx10/hal.h`
-- [Review complète RadioMaster GX10 — Oscar Liang](https://oscarliang.com/radiomaster-gx10/)
-- [Fiche produit n-factory.de (version EU LBT)](https://n-factory.de/RadioMaster-GX10-ELRS-Radio-Controller-EU-LBT-Grey)
-- [Présentation we are fpv (FR)](https://www.wearefpv.fr/radiomaster-gx10-gx10-max-20261111/)
-- [Fiche hobbyrc.co.uk](https://www.hobbyrc.co.uk/radiomaster-gx10-transmitter)
-- [Fiche drone-fpv-racer.com](https://www.drone-fpv-racer.com/en/radiomaster-gx10-elrs-radio-controller-16578-84978.html)
-- [Comparatif GX10 vs GX10 MAX vs Zorro — studioSPORT](https://blog.studiosport.fr/comparatif-radiomaster-gx10-vs-gx10-max-vs-zorro/amp/)
+Fichiers du code source du dépôt EdgeTX (submodule `edgetx`, version `v3.0.0-rc1`) :
+
+- `radio/src/boards/hw_defs/gx10.json`
+- `radio/src/boards/rm-h750/board.h`
+- `radio/src/boards/rm-h750/board.cpp`
+- `radio/src/targets/gx10/hal.h`
+- `radio/src/targets/gx10/bsp_io.h`
+- `radio/src/targets/gx10/CMakeLists.txt`
+- `radio/src/CMakeLists.txt`
+- `radio/src/boards/rm-h750/` (listing complet du dossier pilotes de carte)
+- `radio/src/targets/common/arm/stm32/` (listing complet des pilotes communs STM32)
+- `radio/src/thirdparty/` (listing des bibliothèques tierces : LVGL, FreeRTOS, FatFs, STM32H7xx_HAL_Driver, CMSIS, Lua, STM32_USB_Device_Library, lz4, stb, Segger, uf2)
+- `radio/src/pulses/crossfire.cpp`, `pxx1.cpp`, `pxx2.cpp`, `ghost.cpp`, `afhds3.cpp`, `multi.cpp`, `modules_helpers.cpp`
+- `radio/src/telemetry/crossfire.cpp`
+- `radio/src/hal/module_port.cpp`, `module_port.h`, `module_driver.h`
+- `radio/fw.json`
+- `radio/src/targets/gx15/CMakeLists.txt`, `radio/src/targets/tx15/CMakeLists.txt`, `radio/src/targets/tx16smk3/CMakeLists.txt` (comparaison des cibles partageant la carte `rm-h750`)
