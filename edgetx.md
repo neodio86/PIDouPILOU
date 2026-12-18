@@ -139,7 +139,114 @@ Le cœur fonctionnel du firmware, qui ne dépend d'aucun appareil précis :
 
 ---
 
-## 3. Historique des entrées
+## 3. Le mixeur — à quelle fin, et comment
+
+**À quelle fin :** transformer, en continu, les positions des manches/potentiomètres/interrupteurs
+en valeurs de canaux de sortie (1 à 32), en appliquant courbes, mixages, limites et fonctions
+spéciales du modèle — c'est le calcul central qui tourne entre "l'entrée pilote" et "la trame RF
+envoyée au module".
+
+**Comment (tracé dans `tasks/mixer_task.cpp`, `mixer_scheduler.cpp`, `mixer.cpp`) :**
+1. Le mixeur vit dans sa **propre tâche RTOS** (`mixerTask()`, créée par `mixerTaskInit()`), pas
+   dans la boucle d'interface.
+2. Cette tâche ne tourne pas sur un minuteur fixe : elle attend une **notification RTOS**
+   (`mixerSchedulerWaitForTrigger`) envoyée par `mixerSchedulerISRTrigger()`, elle-même déclenchée
+   par le pilote du module RF **quand celui-ci a fini d'émettre sa trame précédente**. Conséquence
+   vérifiée : c'est le **protocole RF qui dicte la cadence du mixeur** (`mixerSchedulerSetPeriod`
+   reçoit la période depuis le pilote de module), pas l'inverse — pour une ELRS en paquet rapide,
+   le mixeur recalcule plus souvent que pour un protocole plus lent.
+3. À chaque réveil, `doMixerCalculations()` exécute dans l'ordre : lecture ADC (`getADC()`, manches/
+   potards), lecture des interrupteurs (`getSwitchesPosition()`), puis `evalMixes(tick10ms)`.
+4. `evalMixes()` (dans `mixer.cpp`) : gère d'abord la transition de **flight mode** (fondu/fade si
+   configuré), applique les lignes de mixage du modèle (`evalFlightModeMixes`), **puis** évalue les
+   fonctions spéciales (`evalFunctions`) — explicitement après le mixage mais avant les limites,
+   car certaines fonctions (ex: interrupteur de sécurité) doivent voir les canaux déjà mixés avant
+   que `applyLimits()` ne les écrête pour remplir `channelOutputs[]`.
+5. De retour dans `mixerTask()`, `pulsesSendChannels()` est appelé immédiatement après — c'est la
+   jonction vers la section 4 ci-dessous.
+
+---
+
+## 4. La chaîne vers ELRS (et retour télémétrie) — à quelle fin, et comment
+
+**À quelle fin :** acheminer les valeurs de canaux calculées par le mixeur jusqu'au module RF
+interne (ELRS), sous la forme du protocole que celui-ci attend, et ramener en sens inverse les
+trames de télémétrie reçues du drone.
+
+**Comment (tracé dans `pulses/pulses.cpp`, `pulses/crossfire.cpp`, `telemetry/telemetry.cpp`) :**
+1. **Fait vérifié et notable** : EdgeTX n'a **aucun pilote nommé "ELRS" ou "ExpressLRS"**. Le
+   protocole sélectionné pour un module ELRS est `PROTOCOL_CHANNELS_CROSSFIRE`, qui instancie
+   `CrossfireDriver` (`pulses/crossfire.cpp`). ELRS est pris en charge **parce qu'il implémente
+   lui-même le protocole CRSF (Crossfire)** côté firmware ELRS — EdgeTX ne distingue pas TBS
+   Crossfire d'ELRS à ce niveau, il parle juste "CRSF" à l'UART du module interne.
+2. `pulsesSendChannels()` (appelé depuis `mixerTask()`) boucle sur les modules et appelle
+   `pulsesSendNextFrame()`, qui : (a) vérifie/instancie le bon pilote de protocole selon la
+   configuration du modèle, (b) vérifie que la trame précédente est bien partie
+   (`drv->txCompleted`), (c) construit la trame via `drv->sendPulses(ctx, buffer, channelOutputs +
+   offset, 16 canaux)` — `CrossfireDriver.sendPulses = crossfireSendPulses`.
+3. **Retour télémétrie** : une interruption UART déclenche `telemetryFrameTrigger_ISR()` →
+   `_poll_frame()` (`telemetry/telemetry.cpp`) → copie le buffer UART brut reçu du module → appelle
+   `drv->processFrame` (= `crossfireProcessFrame`), qui alimente un buffer de trame par module
+   (`rxBuffer`/`rxBufferCount`). C'est ce chemin qui fait remonter RSSI, tension batterie, GPS,
+   etc. renvoyés par le drone/récepteur ELRS vers l'affichage télémétrie de la radio.
+
+---
+
+## 5. Séquence de démarrage (boot) — à quelle fin, et comment
+
+**À quelle fin :** amener la radio d'une mise sous tension (aucun état logiciel) à un firmware
+pleinement opérationnel (écran, mixeur, SD, modules RF) dans un ordre qui garantit qu'aucun sous-
+système n'est utilisé avant d'être prêt, et qui peut détecter très tôt une incompatibilité matériel/
+firmware avant d'aller plus loin.
+
+**Comment (tracé dans `edgetx.cpp` et `tasks.cpp`) :**
+1. `main()` (`edgetx.cpp`) : `boardInit()` (horloges, GPIO, périphériques bas niveau) →
+   `modulePortInit()` + `pulsesInit()` (les ports des modules RF sont initialisés **avant tout le
+   reste**, y compris avant l'écran) → `initLvgl()` (écrans couleur uniquement) →
+   `checkValidMCU()` → **`IS_FIRMWARE_COMPATIBLE_WITH_BOARD()`** : si ce firmware a été compilé pour
+   une autre révision de carte, écran d'erreur fatale immédiat (`STR_WRONG_PCBREV`) — avant même de
+   lancer les tâches RTOS.
+2. `tasksStart()` (`tasks.cpp`) crée les tâches RTOS : `menus` (interface) et `audio` (si `AUDIO`).
+   Le mixeur n'est **pas** créé ici directement.
+3. La tâche `menus` (`menusTask()`) exécute d'abord **`edgeTxInit()`** : vérifie la présence de la
+   carte SD (écran d'erreur fatale sinon, sur écran couleur), joue le splash/l'animation de
+   démarrage, **charge `radio.yml`** (réglages radio) via `storageReadRadioSettings()`, règle le
+   rétroéclairage, puis monte la carte SD (`sdInit()`).
+4. **Seulement après `edgeTxInit()` terminé**, `menusTask()` appelle **`mixerTaskInit()`** — le
+   mixeur (section 3) démarre donc après que les réglages radio et la carte SD sont chargés, jamais
+   avant.
+5. `menusTask()` entre ensuite dans sa boucle (`perMain()` toutes les ~50 ms) : gestion USB,
+   surveillance batterie, rafraîchissement d'interface (`guiMain()`), verrouillage des touches, etc.
+
+---
+
+## 6. Nouvelle passe de recherche de bugs — méthode et résultat
+
+**À quelle fin :** vérifier si le bug `HARWARE_TOUCH` (section `EDGETX-BUGS.md`) est un cas isolé ou
+le symptôme d'une classe d'erreur plus large dans le système de build CMake.
+
+**Méthode appliquée :** extraction de **toutes** les variables CMake définies par `set(...)` dans
+tout le dépôt (186 variables) et de **toutes** les variables testées par une condition `if(VAR)`
+simple (146 variables), puis recherche algorithmique (distance de Levenshtein) de paires
+"variable testée / variable définie" orthographiquement très proches (distance ≤ 2) mais non
+identiques — exactement la signature du bug `HARWARE_TOUCH` vs `HARDWARE_TOUCH`.
+
+**Résultat : non trouvé.** Deux candidats proches en distance d'édition sont ressortis
+(`ALL_LANGUAGES`/`AP_LANGUAGES` et `INTERNAL_MODULE_AFHDS2A`/`INTERNAL_MODULE_AFHDS3`) ; vérification
+manuelle des deux confirme que ce sont des variables **distinctes et correctement définies**
+chacune de leur côté (`option()` pour la première, `add_definitions` cohérent pour la seconde) —
+aucune des deux n'est un bug, seulement un faux positif de la méthode. Aucune autre paire
+suspecte n'a été trouvée dans tout le dépôt avec cette méthode. Je ne force pas de conclusion au-delà
+de ce que la méthode permet d'affirmer : elle couvre spécifiquement les conditions CMake simples
+(`if(VAR)`), pas les conditions composées (`if(A AND B)`) ni les macros C/C++ (`#if defined(...)`)
+testées sans contrepartie CMake — un autre type de bug échapperait à cette méthode précise.
+
+---
+
+## 7. Historique des entrées
 
 - 2026-12-18 — Création du fichier ; première entrée : cartographie complète des 18 parties de
   `radio/src/` et de la logique racine, à la demande explicite de présentation "partie par partie".
+- 2026-12-18 — Ajout de 4 analyses "à quelle fin / comment" : mixeur, chaîne ELRS + retour
+  télémétrie, séquence de démarrage, et une nouvelle passe de recherche de bugs (méthode
+  systématique sur les variables CMake, résultat négatif documenté).
