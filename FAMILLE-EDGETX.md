@@ -436,7 +436,49 @@ l'identité de la puce RF embarquée dans le module interne : le firmware ne voi
 information (LR1121, SX1281 Gemini, etc.) n'existe que dans le firmware ExpressLRS qui tourne sur
 le module lui-même, un projet de code totalement séparé.
 
-## 9. Sources
+## 9. Erreur de code identifiée : le tactile de la PA01 n'est jamais activé à la compilation
+
+En creusant pourquoi la Flysky PA01 est le seul appareil tactile de toute la gamme sans aucun
+fichier pilote tactile identifiable (section 7.1), la cause a été trouvée — un vrai bug, pas une
+ambiguïté de lecture :
+
+**Le fichier** `radio/src/gui/colorlcd/CMakeLists.txt` **(lignes 5-7)** :
+
+```cmake
+if(HARWARE_TOUCH)
+  add_definitions(-DHARDWARE_TOUCH)
+endif()
+```
+
+→ **`HARWARE_TOUCH` est une faute de frappe** (il manque le "D" de "HARDWARE"). CMake ne fait
+aucune correspondance approximative : `HARWARE_TOUCH` est une variable qui n'existe nulle part
+ailleurs dans le projet (vérifié par recherche exhaustive, une seule occurrence dans tout le
+dépôt), donc toujours fausse — cette condition ne s'exécute **jamais**, quel que soit l'appareil.
+
+**Pourquoi ça ne casse rien pour les 10 autres appareils tactiles** : chacun définit la macro
+`HARDWARE_TOUCH` **lui-même, directement dans son propre `CMakeLists.txt`**, indépendamment de ce
+fichier partagé défaillant — vérifié un par un : GX10, GX15, TX15, TX16S MK3, T15 H7, T15 Pro,
+T18 H7, T22, ST16, C14 et PL18 ont chacun leur propre `add_definitions(-DHARDWARE_TOUCH)`.
+
+**La PA01 est le seul appareil tactile qui ne le fait pas** — son `CMakeLists.txt` se contente de
+`set(HARDWARE_TOUCH YES)` (une simple variable CMake, pas une macro de compilation) en comptant
+implicitement sur le fichier partagé, lequel ne la traduit jamais en `-DHARDWARE_TOUCH` à cause de
+la faute de frappe.
+
+**Conséquence directement vérifiable dans le code** : dans `radio/src/gui/colorlcd/LvglWrapper.cpp`,
+toute la logique de lecture tactile (`touchDriverRead()`, qui appelle `touchPanelRead()`) est
+enfermée dans `#if defined(HARDWARE_TOUCH)`. Pour la PA01, cette macro n'étant jamais définie, **ce
+bloc de code est purement et simplement exclu de la compilation** — ce qui explique aussi,
+rétroactivement, pourquoi aucun fichier pilote tactile (`tp_*.cpp`) n'est nécessaire ni présent dans
+son dossier cible : le code qui l'appellerait n'existe pas dans le binaire final.
+
+→ Dans cette version du dépôt (submodule `edgetx` `v3.0.0-rc1`, branche `test`), **le firmware
+EdgeTX compilé pour la cible PA01 n'active aucun support tactile**, malgré un écran tactile annoncé
+par le fabricant et un bus I2C dédié déclaré dans `hw_defs/pa01.json`. Ce constat est limité à ce
+qui est vérifiable dans le code source de ce dépôt à cette version précise ; il ne préjuge pas
+d'une éventuelle correction dans une version plus récente d'EdgeTX en amont.
+
+## 10. Sources
 
 - [RadioMaster GX10 Radio Controller](https://radiomasterrc.com/products/gx10-radio-controller) — écran 2,8" IPS 320×240 `[officiel]`
 - [RadioMaster TX16S Hall Radio Controller](https://www.radiomasterrc.com/products/tx16s-hall-radio-controller) — écran 4,3" IPS 480×272 `[officiel]`
