@@ -61,25 +61,31 @@ Une seule ligne, dans `radio/src/gui/colorlcd/CMakeLists.txt` :
 Patch appliqué localement dans le submodule `edgetx` de cet environnement, et sauvegardé dans ce
 dépôt sous [`patches/0001-fix-pa01-touch-typo-HARWARE_TOUCH.patch`](patches/0001-fix-pa01-touch-typo-HARWARE_TOUCH.patch).
 
-## Limite de la correction : pourquoi elle n'est pas (encore) poussée en amont
+## Statut : correction différée, pas encore intégrée au submodule
+
+**Décision du 18/12/2026 : le rattachement du correctif au submodule (fork + repointage) est
+reporté à plus tard, à la demande explicite.** Ce qui suit documente l'état technique à date, pour
+reprise ultérieure.
 
 Le submodule `edgetx` de ce projet pointe sur le dépôt officiel `https://github.com/EdgeTX/edgetx.git`
-(checkout détaché sur un commit précis), auquel ce compte n'a pas de droit d'écriture. La création
-d'un fork GitHub (`EdgeTX/edgetx` → `neodio86/edgetx`) pour y pousser ce correctif a été tentée et
-**bloquée par un contrôle de sécurité automatique** (action classée comme création de ressource
-externe potentiellement non désirée).
+(checkout détaché sur un commit précis), auquel ce compte n'a pas de droit d'écriture. Deux tentatives
+de créer un fork GitHub (`EdgeTX/edgetx` → `neodio86/edgetx`) pour y pousser ce correctif ont été
+bloquées, pour deux raisons différentes :
+1. Un contrôle de sécurité automatique côté assistant (action classée comme création de ressource
+   externe potentiellement non désirée) — celui-ci se relève sur demande explicite renouvelée.
+2. Une politique du proxy réseau de cette session, qui refuse toute écriture générique sur l'API
+   GitHub en dehors des dépôts déjà explicitement attachés — celle-ci ne se relève pas en retentant.
 
-En conséquence :
+En conséquence, à ce stade :
 - Le correctif existe **localement**, appliqué dans le fichier de travail du submodule dans cet
   environnement (non commité dans l'historique du submodule, puisque ce commit ne pourrait de toute
   façon pas être poussé vers `EdgeTX/edgetx`, ni être résolu par un clone frais de ce projet).
 - Il est **documenté et conservé durablement** dans ce dépôt (`PIDouPILOU`, branche `test`) sous
   forme de patch autonome, applicable manuellement sur n'importe quel clone du submodule.
-- Pour que la correction soit pérenne et partageable (par exemple via `git submodule update`), il
-  faudrait soit : (a) relancer la demande de fork explicitement pour lever le blocage automatique,
-  soit (b) ouvrir une pull request directement sur `EdgeTX/edgetx` (ce qui nécessite aussi un fork),
-  soit (c) héberger un fork du submodule ailleurs (sous un autre compte/organisation que ce compte
-  contrôle déjà).
+- **Prochaine étape, quand on y reviendra** : créer le fork `neodio86/edgetx` via l'interface web
+  GitHub (un clic sur "Fork" depuis `github.com/EdgeTX/edgetx`), puis demander la suite — le
+  correctif sera poussé dans ce fork et le submodule de `PIDouPILOU` sera repointé dessus, sans
+  aucune proposition vers le dépôt amont `EdgeTX/edgetx`.
 
 ## Pour appliquer le correctif sur un autre clone
 
