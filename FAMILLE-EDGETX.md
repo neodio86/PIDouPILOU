@@ -268,7 +268,71 @@ la gamme EdgeTX.)*
   le Jumper T22 et la FrSky X9E à égalité avec 18. Minimum de boutons physiques, 0, sur PL18 et
   PL18EV (navigation 100 % tactile) ; maximum, 8, sur Commando 8 et Commando 14.
 
-## 7. Sources
+## 7. Topologie et composants réels par axe (puces identifiées dans le code)
+
+Les sections précédentes comparent des *caractéristiques* (résolution, présence d'un gyroscope...).
+Ici, on descend d'un niveau : **quelle puce précise** implémente chaque fonction, et **quel fichier
+pilote** la carte sélectionne à la compilation — en lisant les `CMakeLists.txt` de chaque cible et
+les fichiers sources (`drivers/*.cpp`, `boards/*/tp_*.cpp`, `boards/*/touch_driver.cpp`,
+`boards/*/audio_driver.cpp`) qu'ils référencent.
+
+### 7.1 Écran tactile — puce du contrôleur tactile, par carte
+
+| Carte / cible | Puce tactile identifiée (fichier source) | Appareils concernés |
+|---|---|---|
+| `rm-h750` | **Goodix GT911** (`tp_gt911.cpp`) | GX10, GX15, TX15, TX16S MK3 |
+| `jumper-h750` | **Goodix GT911** (`tp_gt911.cpp`) | T15 H7, T15 Pro, T18 H7, T22 |
+| `senduwing-h750` | **Goodix GT911** (`tp_gt911.cpp`) | Senduwing H17 |
+| `helloradio-h750` | **Hynitron CST836U** (`touch_driver.cpp`, défines `TOUCH_CST836U_*`) | HelloRadioSky V12/V15 (carte partagée ; le tactile n'est actif que là où `hw_defs` le déclare, soit V15) |
+| `st16` (carte dédiée) | **Hynitron CST340** (`tp_cst340.cpp`) | Flysky ST16 — seul appareil de toute la gamme sur cette puce précise |
+| `c14` (carte dédiée) | **Goodix GT911** (`tp_gt911.cpp`) | iFlight Commando 14 |
+| `pl18` (carte dédiée) | **FocalTech FT6236** (`touch_driver.cpp`, défines `TOUCH_FT6236_*`) | Flysky PL18, PL18EV, PL18U, NV14, NB4+, EL18 |
+| `horus` (carte dédiée, F4) | **Hynitron CST8xx** (`cst8xx_driver.cpp`) **uniquement pour `FLAVOUR t15`** ; **Goodix GT911** (`tp_gt911.cpp`) pour tous les autres flavours | CST8xx : Jumper T15 (original) seul. GT911 : X10, X10 Express, X12S, T16, T18, TX16S, V16 |
+| `stm32h7s78-dk` | **Goodix GT911** (`tp_gt911.cpp`) | Kit de développement ST (non commercial) |
+| `pa01` (carte dédiée) | **Aucune puce identifiable** — `set(HARDWARE_TOUCH YES)` et un bus I2C sont bien déclarés (`CMakeLists.txt`, `hw_defs/pa01.json`), et `board.h` déclare les fonctions `touchPanelRead()`/`touchPanelEventOccured()`, **mais aucun fichier pilote tactile (`tp_*.cpp` ou `touch_driver.cpp`) n'existe dans le dossier cible `pa01`, ni n'est référencé dans son `CMakeLists.txt`** ; ces fonctions ne sont implémentées nulle part ailleurs dans ce dépôt pour cette cible | Flysky PA01 |
+
+→ **Le dossier `horus` confirme, à un niveau plus bas, l'anomalie déjà repérée en section 2/5** :
+le Jumper T15 original n'est pas seulement le seul appareil 480×320 de ce dossier F4, c'est aussi le
+**seul à utiliser une puce tactile différente** (Hynitron CST8xx) de tous ses voisins (Goodix GT911) —
+deux indices indépendants et concordants que ce `FLAVOUR` est une exception matérielle réelle, pas
+une coïncidence de build.
+
+### 7.2 Gyroscope — puce IMU exacte, par appareil
+
+| Puce(s) IMU (fichiers `drivers/*.cpp` compilés) | Appareils |
+|---|---|
+| **ICM42607-C (primaire) + SC7U22 (secours)**, détection dynamique à l'exécution (les deux pilotes sont compilés et le firmware sonde l'adresse I2C présente au démarrage) | RadioMaster GX10, GX15, TX15, TX16S MK3 ; HelloRadioSky V15 |
+| **ICM42607-C seul**, aucun pilote de secours compilé | iFlight Commando 14 |
+| **LSM6DS** (ST Microelectronics) | Flysky ST16, Flysky PA01 |
+
+→ Trois familles de puces IMU strictement différentes cohabitent dans la gamme EdgeTX. Le choix ne
+suit ni la marque commerciale à l'identique (ST16 et PA01 sont tous deux Flysky et partagent le
+LSM6DS, mais le reste de leurs composants diverge totalement) ni la carte électronique seule (la
+Commando 14, sur une carte dédiée `c14` indépendante, utilise la même puce primaire — ICM42607-C —
+que la famille `rm-h750`, mais sans le circuit de secours SC7U22).
+
+### 7.3 Audio — puce dédiée vs buzzer générique
+
+| Puce / implémentation | Appareils |
+|---|---|
+| **TAS2505** (codec audio I2S + ampli casque, Texas Instruments) — `audio_driver.cpp` dédié | RadioMaster GX10, GX15, TX15, TX16S MK3 ; BETAFPV NexRadio 14 ; `STM32H7S78_DK` (kit de dev) |
+| **VS1053B** (décodeur MP3 matériel dédié, VLSI Solution) — `vs1053b.cpp`, activé uniquement si `USE_VS1053B ON` | **FrSky Horus X12S uniquement** (`PCB STREQUAL X12S` dans `horus/CMakeLists.txt`) |
+| Aucun fichier `audio_driver.cpp` dédié trouvé dans le dossier carte → chemin audio générique (buzzer/PWM piloté par `audio_dac_driver.cpp` commun) | Tous les autres : Jumper T15 H7/T15 Pro/T18 H7/T22 (`jumper-h750`), HelloRadioSky V12/V15 (`helloradio-h750`), Senduwing H17, Flysky ST16/PA01/PL18 (et dérivés), et toute la famille `taranis`/`horus` hors X12S |
+
+→ **La FrSky Horus X12S est, à elle seule, le seul appareil de toute la gamme EdgeTX avec un vrai
+décodeur audio matériel dédié** (MP3 hardware), une particularité invisible dans toute analyse par
+résolution d'écran ou protocole RF — elle ne ressort qu'en descendant jusqu'au nom de la puce dans
+le `CMakeLists.txt`.
+
+### 7.4 Topologie de l'écran — pilote LCD sélectionné par carte
+
+| Carte | Topologie du pilote LCD |
+|---|---|
+| `rm-h750` | **Un fichier pilote différent par résolution**, choisi à la compilation : `lcd_driver_320.cpp` (GX10, 320×240), `lcd_driver_480.cpp` (GX15/TX15, 480×320), `lcd_driver_800.cpp` (TX16S MK3, 800×480) — la carte "unifiée" ne partage donc pas un seul pilote d'écran, mais un par résolution |
+| `jumper-h750` | **Deux fichiers pilotes cohabitent** : `lcd_driver.cpp` générique pour T15 H7/T15 Pro/T22 (tous 480×320), `lcd_driver_480x272.cpp` spécifique pour T18 H7 (480×272) — la ligne de partage suit exactement la résolution, confirmée via `CMakeLists.txt` de chaque cible |
+| `helloradio-h750`, `senduwing-h750`, `st16`, `c14`, `pa01`, `pl18` | Un seul `lcd_driver.cpp` générique, paramétré par les champs `display.lcd_w`/`lcd_h` du `hw_defs` propre à chaque appareil |
+
+## 8. Sources
 
 - [RadioMaster GX10 Radio Controller](https://radiomasterrc.com/products/gx10-radio-controller) — écran 2,8" IPS 320×240 `[officiel]`
 - [RadioMaster TX16S Hall Radio Controller](https://www.radiomasterrc.com/products/tx16s-hall-radio-controller) — écran 4,3" IPS 480×272 `[officiel]`
