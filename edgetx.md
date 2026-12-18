@@ -358,6 +358,96 @@ trames de télémétrie reçues du drone.
    (`rxBuffer`/`rxBufferCount`). C'est ce chemin qui fait remonter RSSI, tension batterie, GPS,
    etc. renvoyés par le drone/récepteur ELRS vers l'affichage télémétrie de la radio.
 
+### 4.1 Les « commandes » ELRS — ce qu'EdgeTX envoie réellement
+
+**À quelle fin :** répondre à la question « quelles commandes EdgeTX peut-il envoyer à un module/
+récepteur ELRS ? » — vérifié dans `pulses/crossfire.cpp`, `lua/api_general.cpp` et, côté ELRS, dans
+le dossier `elrs/` du monorepo (`elrs/src/lua/elrs.lua`).
+
+**Comment :** il y a en réalité **deux couches complètement différentes**, et seule la deuxième
+constitue le menu de réglages ELRS que le pilote voit sur l'écran de la radio.
+
+1. **3 commandes codées en dur dans le C++ d'EdgeTX** (`pulses/crossfire.cpp`), toutes construites
+   comme des trames CRSF classiques (`COMMAND_ID` = `0x32`) :
+   - `createCrossfireBindFrame()` — lance le bind (`SUBCOMMAND_CRSF` `0x10` +
+     `SUBCOMMAND_CRSF_BIND` `0x01`), envoyée dès que `moduleState[module].mode ==
+     MODULE_MODE_BIND`.
+   - `createCrossfireModelIDFrame()` — envoie l'ID de modèle au module
+     (`COMMAND_MODEL_SELECT_ID` `0x05`), à chaque démarrage de la liaison et à chaque fois que le
+     module redémarre de façon inattendue (logique de "modelID resend" documentée en commentaire
+     dans `setupPulsesCrossfire()` : un module ELRS stocke ses paramètres RF par `modelID`, donc un
+     module qui a réinitialisé sans recevoir ce rappel retomberait sur les paramètres du modèle 0).
+   - `createCrossfirePingFrame()` — découverte de périphérique (`PING_DEVICES_ID` `0x28`), envoyée
+     tant que `crossfireModuleStatus[module].queryCompleted == false`.
+2. **Un canal générique vers Lua** : `crossfireTelemetryPush(command, {octets...})` /
+   `crossfireTelemetryPop()` (`lua/api_general.cpp`) permettent à un script Lua de construire/lire
+   **n'importe quelle** trame CRSF brute, via le même buffer de sortie que les 3 commandes
+   ci-dessus (`outputTelemetryBuffer`). EdgeTX ne connaît pas le contenu : il relaie juste des
+   octets.
+3. **Le vrai menu ELRS (Packet Rate, Power, Telem Ratio, Model Match, VTX, WiFi, Backpack...) n'est
+   pas dans EdgeTX** : c'est un script Lua fourni par le projet ELRS lui-même
+   (`elrs/src/lua/elrs.lua`, 967 lignes, lu en entier), qui utilise exclusivement ce canal générique
+   avec 6 octets de commande CRSF (aucun n'est nommé en constante côté EdgeTX, ce sont des
+   littéraux hexadécimaux dans le script Lua) :
+   - `0x28` — ping/découverte des appareils du bus (le même `PING_DEVICES_ID` que ci-dessus).
+   - `0x29` — réponse "device info" (nom + version du module interrogé).
+   - `0x2B` — "parameter settings entry" : le module/récepteur décrit un champ de son menu (nom,
+     type, min/max, unité...) — c'est ce qui permet au menu Lua d'être **entièrement dynamique** :
+     aucune entrée (Packet Rate, Power...) n'est écrite en dur dans le script, tout est découvert au
+     runtime en interrogeant l'appareil connecté.
+   - `0x2C` — "parameter read" : demande la valeur/un chunk d'un champ par son id.
+   - `0x2D` — "parameter write" : écrit une nouvelle valeur dans un champ (`fieldIntSave()`), et sert
+     aussi aux boîtes de confirmation internes au script (`lcsConfirmed`/`lcsCancel`/`lcsQuery`).
+   - `0x2E` — extension de statut spécifique ELRS (liée aux "elrsFlags"/infos de lien affichées en
+     haut du menu).
+
+   **Conséquence vérifiée** : il n'existe donc **aucune liste statique** des commandes ELRS
+   (« Bind », « WiFi », « Model Match »...) dans le code source d'EdgeTX ou d'ELRS — ce sont des
+   champs dont le nom, la plage de valeurs et la présence sont décidés **par le firmware ELRS
+   connecté au moment de l'exécution**, et transmis dynamiquement via les 6 commandes ci-dessus. Le
+   script Lua n'est qu'un moteur d'affichage générique pour ce protocole de paramètres CRSF.
+
+### 4.2 « Télémétrie Betaflight » dans EdgeTX — ce qui est vraiment reçu
+
+**À quelle fin :** répondre à la question « qu'est-ce qu'EdgeTX affiche comme télémétrie quand le
+contrôleur de vol est un Betaflight ? » — vérifié dans `telemetry/crossfire.cpp` côté EdgeTX et
+`betaflight/src/main/telemetry/crsf.c` (dossier `betaflight/` du monorepo) côté Betaflight.
+
+**Comment :** **il n'existe pas de protocole de télémétrie spécifique à Betaflight dans EdgeTX.**
+Betaflight, quand il est relié à la radio via un récepteur ELRS/Crossfire, envoie sa télémétrie en
+CRSF standard — exactement le même protocole, et donc exactement la même table de capteurs
+(`crossfireSensors[]`, `telemetry/crossfire.cpp`, lue en entier) que n'importe quel autre
+contrôleur de vol compatible CRSF (iNAV, ArduPilot...). EdgeTX ne sait pas, et n'a pas besoin de
+savoir, quel firmware tourne sur le FC. La table complète des capteurs décodés :
+
+| Trame CRSF | Capteur(s) EdgeTX | Unité |
+|---|---|---|
+| `LINK_ID` (`0x14`) | RSSI RX1/RX2, qualité RX, SNR RX, antenne, mode RF, puissance TX, RSSI TX, qualité TX, SNR TX | dBm / % / dB |
+| `LINK_RX_ID` (`0x1C`) | RSSI RX (%), puissance RF RX | % / dBm |
+| `LINK_TX_ID` (`0x1D`) | RSSI TX (%), puissance TX, FPS TX | % / dBm / Hz |
+| `BATTERY_ID` (`0x08`) | tension, courant, capacité consommée, % restant | V / A / mAh / % |
+| `GPS_ID` (`0x02`) | latitude/longitude, vitesse sol, cap, altitude GPS, satellites | — / km/h / ° / m |
+| `GPS_TIME_ID` (`0x03`) | date + heure GPS | — |
+| `ATTITUDE_ID` (`0x1E`) | tangage, roulis, lacet | radians |
+| `FLIGHT_MODE_ID` (`0x21`) | mode de vol, **texte libre envoyé par le FC** | texte |
+| `CF_VARIO_ID` (`0x07`) | vitesse verticale | m/s |
+| `BARO_ALT_ID` (`0x09`) | altitude barométrique (+ vario TBS/ELRS selon la longueur de trame) | m |
+| `AIRSPEED_ID` (`0x0A`) | vitesse air | km/h |
+| `CF_RPM_ID` (`0x0C`) | RPM (jusqu'à plusieurs capteurs par trame) | tr/min |
+| `TEMP_ID` (`0x0D`) | température (jusqu'à plusieurs capteurs par trame) | °C |
+| `CELLS_ID` (`0x0E`) | tension par cellule (≤ 8) ou tableau de tensions selon l'octet `sensorID` | V |
+
+  Le cas `FLIGHT_MODE_ID` est le seul endroit où le texte vient **mot pour mot** du firmware du FC
+  — EdgeTX ne fait qu'afficher la chaîne reçue (`setTelemetryText()`, 16 caractères max). **Vérifié
+  dans `betaflight/src/main/telemetry/crsf.c::crsfFrameFlightMode()`** (lu en entier) : Betaflight
+  envoie un des mots suivants, par ordre de priorité décroissante — `!FS!` (failsafe), `RTH` (GPS
+  rescue), `PASS` (passthrough), `POSH`/`PHFL` (position hold, échec de maintien de position),
+  `ALTH` (altitude hold), `ANGL` (angle), `HOR` (horizon), `CHIR` (chirp), `AIR` (airmode actif),
+  ou `ACRO` par défaut — suivi, **si désarmé**, d'un suffixe `*` (prêt à armer), `!` (armement
+  désactivé) ou `?` (GPS rescue indisponible). C'est ce texte précis (ex: `ACRO*`, `ANGL`, `!FS!`)
+  qui s'affiche tel quel dans le capteur "Flight mode" d'EdgeTX — EdgeTX ne traduit ni n'interprète
+  ces codes, il les relaie.
+
 ---
 
 ## 5. Séquence de démarrage (boot) — à quelle fin, et comment
@@ -619,3 +709,14 @@ testées sans contrepartie CMake — un autre type de bug échapperait à cette 
     reset du codec audio TAS2505 (contrainte citée depuis la documentation constructeur dans le
     commentaire du code) et révèlent une asymétrie de taille de flash QSPI (8 Mo fixe dans le
     bootloader, taille réelle variable dans le firmware).
+- 2026-12-18 — Ajout des sections 4.1 et 4.2, suite à la question « quelles sont les commandes ELRS
+  et la télémétrie Betaflight dans EdgeTX ». Profite pour la première fois du monorepo pour
+  vérifier **les deux côtés du protocole** dans un seul document : côté EdgeTX (`pulses/
+  crossfire.cpp`, `lua/api_general.cpp`) et côté ELRS/Betaflight (`elrs/src/lua/elrs.lua` lu en
+  entier, `betaflight/src/main/telemetry/crsf.c`). Découverte notable : le menu ELRS visible sur la
+  radio (Packet Rate, Power, Model Match...) n'est codé nulle part dans EdgeTX — c'est un script
+  Lua du projet ELRS qui découvre dynamiquement les champs via 6 commandes génériques du protocole
+  de paramètres CRSF. Côté télémétrie, confirmation qu'il n'existe pas de protocole « Betaflight »
+  distinct : Betaflight envoie de la télémétrie CRSF standard, et le texte du capteur « Flight
+  mode » est relayé tel quel depuis `crsfFrameFlightMode()` de Betaflight, sans traduction côté
+  EdgeTX.
