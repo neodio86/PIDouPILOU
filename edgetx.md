@@ -32,6 +32,29 @@ template produit une tranche différente du firmware à partir du même JSON. R�
 définition matérielle par carte alimente simultanément le bas niveau STM32, l'API Lua, le menu de
 réglages et la sérialisation YAML, sans dupliquer l'information.
 
+**Exemple concret tracé (IMU de la famille `rm-h750`, donc la GX10) :** `boards/rm-h750/board.cpp`
+déclare un tableau `_imu_candidates[]` avec **4 entrées** : driver ICM42607 à l'adresse I2C de
+base, driver ICM42607 à base+1, driver SC7U22 à base, driver SC7U22 à base+1 (code source
+ci-dessous, vérifié ligne par ligne) :
+```cpp
+static const etx_imu_t _imu_candidates[] = {
+#if defined(IMU_ICM4207C)
+  { &imu_icm42607_driver, IMU_I2C_BUS, ICM426xx_I2C_BASE_ADDR },
+  { &imu_icm42607_driver, IMU_I2C_BUS, ICM426xx_I2C_BASE_ADDR + 1 },
+#endif
+#if defined(IMU_SC7U22)
+  { &imu_sc7u22_driver, IMU_I2C_BUS, SC7U22_I2C_BASE_ADDR },
+  { &imu_sc7u22_driver, IMU_I2C_BUS, SC7U22_I2C_BASE_ADDR + 1 },
+#endif
+};
+```
+Au démarrage, `imuDetect(_imu_candidates, DIM(_imu_candidates))` (dans `hal/imu.cpp`, la couche
+HAL générique) essaie chaque entrée dans l'ordre et retourne la fonction de lecture du **premier
+driver dont `init(bus, addr)` réussit** (= la puce répond sur ce bus/cette adresse) — c'est le
+mécanisme exact derrière la "détection dynamique" déjà documentée dans `FAMILLE-EDGETX.md`. Les
+deux adresses par puce couvrent les variantes de câblage de la broche SDO/SA0 d'une carte à
+l'autre, sans qu'il soit besoin de coder ça séparément par appareil.
+
 ### 1.2 `targets/` — sélection et code spécifique par appareil commercialisé
 **À quelle fin :** compiler un firmware pour un appareil précis, avec son nom, son icône, sa liste
 de fichiers source et sa configuration matérielle propre (quand elle diffère du reste de la carte).
@@ -50,7 +73,10 @@ exemple), indépendamment de la carte sur laquelle elle est montée.
 **Comment :** chaque fichier (`icm42607C.h`, `sc7u22.h`, `lsm6ds.h`) expose des fonctions de bas
 niveau (lecture de registre, initialisation) pour une puce. C'est `boards/`/`targets/` qui décide
 **quelle** puce est présente et sur **quel** bus I2C/GPIO (via `hw_defs` → code généré), puis
-`hal/imu.cpp` qui appelle la bonne fonction de `drivers/` au runtime.
+`hal/imu.cpp` qui appelle la bonne fonction de `drivers/` au runtime. Exemple concret tracé :
+voir le tableau `_imu_candidates[]` en section 1.1 ci-dessus — `drivers/icm42607C.cpp` et
+`drivers/sc7u22.cpp` fournissent chacun un `init()`/`read()`, `boards/rm-h750/board.cpp` décide des
+4 combinaisons bus/adresse à essayer, et `hal/imu.cpp::imuDetect()` fait l'arbitrage au runtime.
 
 ### 1.4 `hal/` — couche d'abstraction matérielle (HAL)
 **À quelle fin :** permettre au reste du firmware (mixeur, GUI, stockage...) d'appeler une fonction
@@ -76,6 +102,15 @@ sélecteur de fichiers) ; `model/` contient un écran d'édition par aspect du m
 mixages, interrupteurs de fonction...) ; pas de dossier `navigation/` équivalent car LVGL gère
 nativement le focus entre widgets. C'est dans `gui/colorlcd/CMakeLists.txt` que vit le bug
 `HARWARE_TOUCH` documenté dans `EDGETX-BUGS.md`.
+
+**Exemple concret tracé (chaîne d'affichage, écran couleur) :** `perMain()` (`main.cpp`, appelé
+toutes les ~50 ms par `menusTask()`, section 5) appelle `MainWindow::instance()->run()`
+(`gui/colorlcd/libui/mainwindow.cpp`), qui délègue à `LvglWrapper::instance()->run()`
+(`gui/colorlcd/LvglWrapper.cpp`), lequel appelle `lv_timer_handler()` — la fonction standard de la
+bibliothèque LVGL qui traite les animations, les entrées (tactile/encodeur) et déclenche le
+rafraîchissement de l'écran. EdgeTX n'a donc pas sa propre boucle de rendu sur écran couleur : il
+délègue entièrement à LVGL, et se contente d'appeler cette fonction au bon rythme depuis sa propre
+boucle de tâche.
 
 ### 1.6 `pulses/` — protocoles RF, côté émission
 **À quelle fin :** transformer les valeurs de canaux calculées par le mixeur en trame électrique
@@ -115,6 +150,15 @@ fichier `yaml_datastructs_<cible>.cpp` décrivant le schéma exact de sérialisa
 données (gx10, pa01, pl18, st16, x9e...). `storageReadRadioSettings()` est la fonction appelée dès
 le démarrage (section 5) pour charger `radio.yml` avant que quoi que ce soit d'autre ne démarre.
 
+**Exemple concret tracé (chargement d'un modèle) :** `readModelYaml()` (`storage/sdcard_yaml.cpp`)
+appelle `get_modeldata_nodes()` pour obtenir l'arbre `YamlNode` **du fichier `yaml_datastructs_
+<cible>.cpp` compilé pour cet appareil** (une seule version de cette fonction existe dans le
+binaire final — exactement le même principe de sélection par cible qu'en section 1.2). Un
+`YamlTreeWalker` parcourt ensuite cet arbre en lisant le texte YAML du fichier `.yml`, et écrit
+directement les valeurs dans le buffer mémoire brut (`buffer`, en réalité la structure `g_model`
+castée en octets) — il n'y a pas d'étape intermédiaire de désérialisation générique : le schéma
+par cible EST le code qui sait où écrire chaque valeur en mémoire.
+
 ### 1.10 `tasks/` + `tasks.cpp` (racine) — tâches RTOS
 **À quelle fin :** découper le travail du firmware en tâches concurrentes avec des priorités
 différentes, pour que l'interface ne bloque jamais le calcul temps-réel critique (le mixage).
@@ -142,6 +186,14 @@ vendorisée dans `thirdparty/Lua`), avec un allocateur mémoire personnalisé (`
 C++ exposée aux scripts via `api_general.cpp`/`api_model.cpp`/`api_filesystem.cpp`
 (`luaL_checktype` etc., API Lua C standard). `api_colorlcd.cpp`/`api_colorlcd_lvgl.cpp` exposent en
 plus le dessin à l'écran pour les widgets.
+
+**Exemple concret tracé (exécution d'un script) :** `luaLoadScriptFileToState()` (`lua/
+interface.cpp`) charge le fichier `.lua` depuis la carte SD dans un état Lua dédié (`lsWidgets`
+pour les widgets d'écran d'accueil — un état Lua séparé par catégorie de script, confirmé dans
+`lua_states.h`). L'exécution se fait ensuite via `lua_pcall()` (API C de Lua, « protected call ») —
+vérifié à plusieurs endroits dans `lua_widget.cpp` : un script qui plante ou boucle mal ne fait pas
+planter le firmware, l'erreur est récupérée et affichée (c'est la même API standard qui protège
+aussi `api_colorlcd_lvgl.cpp`).
 
 ### 1.13 `bootloader/` — programme de démarrage, binaire séparé du firmware principal
 **À quelle fin :** être le **tout premier code exécuté à la mise sous tension**, avant même le
@@ -355,3 +407,11 @@ testées sans contrepartie CMake — un autre type de bug échapperait à cette 
   "à quelle fin / comment" vérifié pour chacune des 18 zones (pas seulement celles déjà couvertes
   en détail) ; correction de la section 5 pour intégrer le bootloader, dont la lecture a révélé
   qu'il s'exécute réellement avant `main()` sur le matériel, ce qui manquait à la première version.
+- 2026-12-18 — Ajout d'un exemple concret tracé dans le code pour chacune des 18 zones (pas
+  seulement celles déjà creusées en profondeur) : détection dynamique de l'IMU sur `rm-h750`
+  (boards/drivers/hal, tableau `_imu_candidates[]` à 4 combinaisons bus/adresse), chaîne de rendu
+  `perMain → MainWindow::run → LvglWrapper::run → lv_timer_handler` (gui/colorlcd), chargement d'un
+  modèle via `get_modeldata_nodes()` + `YamlTreeWalker` (storage/yaml), exécution sandboxée d'un
+  script via `lua_pcall()` (lua/) — les zones targets/, io/, tasks/, os/, bootloader/, thirdparty/,
+  tests/, fonts/, bitmaps/, translations/ avaient déjà un mécanisme concret vérifié dès la version
+  précédente de la section 1.
