@@ -478,7 +478,82 @@ dans le firmware — utile si vous changez un jour de module RF interne.
 
 ---
 
-## 8. Place dans mon stack FPV
+## 8. Correspondance composant → pilote → bibliothèque
+
+Chaque élément matériel décrit aux sections 4 et 6 est implémenté par un **fichier pilote précis**,
+lui-même reposant parfois sur une **bibliothèque tierce** (`radio/src/thirdparty/`). Voici la
+correspondance exhaustive, trouvée en listant ce dossier et les fichiers réellement compilés pour
+la cible `gx10` (`radio/src/targets/gx10/CMakeLists.txt`).
+
+### 8.1 Composants matériels → fichier pilote
+
+| Composant (section 4/6) | Fichier pilote | Portée |
+|---|---|---|
+| Écran LCD (SPI1) | `boards/rm-h750/lcd_driver_320.cpp` | Spécifique carte rm-h750 |
+| Tactile Goodix GT911 (I2C1) | `boards/rm-h750/tp_gt911.cpp` | Spécifique carte |
+| IMU — puce ICM42607-C | `drivers/icm42607C.cpp` | Générique (plusieurs cibles) |
+| IMU — puce SC7U22 (secours) | `drivers/sc7u22.cpp` | Générique |
+| Codec audio TAS2505 | `drivers/tas2505.cpp` + `boards/rm-h750/audio_driver.cpp` | Pilote générique + intégration carte |
+| Microphone PDM (DFSDM1) | `boards/rm-h750/pdm_dfsdm_driver.cpp` | Spécifique carte |
+| Flash QSPI externe | `boards/rm-h750/extflash_driver.cpp` | Spécifique carte |
+| Rétroéclairage écran | `boards/rm-h750/backlight_driver.cpp` | Spécifique carte |
+| Moteur haptique | `boards/rm-h750/haptic_driver.cpp` | Spécifique carte |
+| Chargeur USB | `boards/rm-h750/usb_charger_driver.cpp` | Spécifique carte |
+| SDRAM (bootloader) | `boards/rm-h750/sdram_driver.cpp` | Spécifique carte |
+| Horloge système (480 MHz) | `boards/rm-h750/system_clock.c` | Spécifique carte |
+| ADC (sticks, pots, batterie) | `hal/adc_driver.cpp` + `targets/common/arm/stm32/stm32_adc.cpp` | Commun à toutes les cibles STM32 |
+| Carte SD (SDMMC1/2) | `targets/common/arm/stm32/diskio_sdio.cpp` | Commun |
+| USB (bas niveau CDC) | `targets/common/arm/stm32/usb_driver.cpp`, `usbd_cdc.cpp`, `usbd_conf.c`, `usbd_desc.c` | Commun |
+| Interrupteurs SA-SH et CFS | `targets/common/arm/stm32/stm32_switch_driver.cpp` | Commun |
+| LED (bandeau, CFS, statut) | `targets/common/arm/stm32/stm32_rgbleds.cpp` | Commun |
+| Molette rotative | `targets/common/arm/stm32/rotary_encoder_driver.cpp` | Commun |
+| Horloge RTC | `targets/common/arm/stm32/rtc_driver.cpp` | Commun |
+| Chien de garde (watchdog) | `targets/common/arm/stm32/watchdog_driver.cpp` | Commun |
+| Gestion marche/arrêt (power) | `targets/common/arm/stm32/pwr_driver.cpp` | Commun |
+| Port trainer | `targets/common/arm/stm32/trainer_driver.cpp` | Commun |
+| Module interne/externe RF (impulsions) | `targets/common/arm/stm32/stm32_pulse_driver.cpp` | Commun |
+| Module interne/externe RF (série) | `targets/common/arm/stm32/stm32_softserial_driver.cpp`, `module_timer_driver.cpp` | Commun |
+| Bus I2C (IMU + tactile) | `targets/common/arm/stm32/stm32_i2c_driver.cpp` | Commun |
+| Bus I2S (audio) | `targets/common/arm/stm32/stm32_i2s.cpp` | Commun |
+| Bus SPI générique | `targets/common/arm/stm32/stm32_spi.cpp`, `stm32_spi_h7.cpp` | Commun |
+
+### 8.2 Bibliothèques tierces (`radio/src/thirdparty/`) utilisées par la GX10
+
+| Bibliothèque | Rôle | Détail |
+|---|---|---|
+| **LVGL** (v8.4) | Moteur de rendu graphique de toute l'interface colorlcd | Intégré via `gui/colorlcd/LvglWrapper.cpp` ; gère widgets, canvas, polices, bitmaps |
+| **STM32H7xx_HAL_Driver** | Couche d'abstraction matérielle officielle ST pour le STM32H750 | Sert de socle sous les pilotes "communs" (ADC, SPI, I2C, DMA…) |
+| **CMSIS** | Couche standard ARM Cortex-M7 (registres cœur, interruptions) | Base de tout le firmware, en dessous même du HAL ST |
+| **FreeRTOS** | Système d'exploitation temps réel (ordonnancement des tâches) | Intégré via `os/task_freertos.cpp`, `os/time_freertos.cpp`, `os/timer_freertos.cpp`, `os/sleep_freertos.cpp`, `os/async_freertos.cpp` |
+| **FatFs** | Système de fichiers FAT pour la carte SD | Combiné à `diskio_sdio.cpp` pour l'accès bas niveau au SDMMC |
+| **Lua** | Interpréteur de scripts embarqué (mixeurs/scripts modèle Lua) | Utilisé par `gui/colorlcd` et le système de scripts modèle |
+| **STM32_USB_Device_Library** | Pile USB device (CDC série, stockage de masse) | Sous-jacente à `usb_driver.cpp`/`usbd_*.cpp` |
+| **lz4** | Compression des polices embarquées | Vu dans `gui/colorlcd/lz4_fonts.h` |
+| **stb** | Utilitaires de décodage d'images (bitmaps) | Utilisé par le moteur de bitmaps |
+| **Segger (SystemView)** | Traçage/diagnostic temps réel de FreeRTOS (optionnel, debug) | Activé seulement si l'option de trace est choisie à la compilation |
+| **uf2** | Format de mise à jour firmware par clé USB (drag-and-drop) | `FIRMWARE_FORMAT_UF2 YES` dans le CMakeLists de la cible gx10 |
+
+### 8.3 Lecture d'ensemble : les 3 couches du firmware GX10
+
+```
+┌─────────────────────────────────────────────┐
+│ Couche applicative EdgeTX (radio/src/*)      │  ← logique métier : modèles, mixeurs, menus
+│  - gui/colorlcd (LVGL) · lua · télémétrie    │
+├─────────────────────────────────────────────┤
+│ Pilotes carte (boards/rm-h750/*)             │  ← spécifiques à la GX10/GX15/TX15/TX16Smk3
+│  Pilotes communs (targets/common/arm/stm32)  │  ← partagés avec d'autres cibles STM32
+├─────────────────────────────────────────────┤
+│ Bibliothèques tierces (thirdparty/*)         │  ← LVGL, FreeRTOS, FatFs, Lua, HAL ST, CMSIS
+└─────────────────────────────────────────────┘
+```
+
+Chaque élément matériel de la GX10 traverse donc ces trois couches : par exemple, l'écran passe
+par `lcd_driver_320.cpp` (carte) → `stm32_spi_h7.cpp` (commun) → `STM32H7xx_HAL_Driver` + `CMSIS`
+(tiers) pour finalement afficher via **LVGL** côté applicatif.
+
+---
+
+## 9. Place dans mon stack FPV
 
 ```
 GX10 (EdgeTX + ELRS interne)
@@ -495,7 +570,7 @@ modèles, et émet la liaison ELRS reçue ensuite par la Matrix 1S.
 
 ---
 
-## 9. Sources
+## 10. Sources
 
 - Fichiers du code source EdgeTX (submodule `edgetx`, version `v3.0.0-rc1`) : `radio/src/boards/hw_defs/gx10.json`, `radio/src/boards/rm-h750/board.h`, `radio/src/targets/gx10/hal.h`
 - [Review complète RadioMaster GX10 — Oscar Liang](https://oscarliang.com/radiomaster-gx10/)
