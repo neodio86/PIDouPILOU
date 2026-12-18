@@ -677,9 +677,70 @@ d'entrées physiques disponibles ci-dessus (hors encodeur).
    spécifiquement `src/main/fc/rc_modes.c` et la configuration des sorties servo de Betaflight avant
    de l'affirmer avec le même niveau de certitude que le reste de cette section.
 
-**Non trouvé / à vérifier si besoin :** l'encodeur rotatif comme source de canal, et la configuration
-exacte des servos/modes côté Betaflight — ces deux points ne sont pas tranchés ici faute de lecture
-du code correspondant.
+**Non trouvé / à vérifier si besoin :** l'encodeur rotatif comme source de canal. La question du
+geofence/retour auto côté Betaflight, laissée ouverte ci-dessus, a été vérifiée dans la section 4.6
+qui suit.
+
+### 4.6 Périmètre (geofence) et retour automatique séparé — vérifiés côté Betaflight
+
+**À quelle fin :** élucider ce qui était laissé en suspens en 4.5 — Betaflight a-t-il un vrai
+« mur virtuel » qui empêche de dépasser une limite, et un retour automatique déclenché par un
+simple switch, indépendant de ce mur ? Les deux existent, mais ce sont **deux mécanismes distincts**
+dans le code, avec chacun ses propres conditions d'activation.
+
+**1. Le « mur virtuel » = geofence Autopilot, une limite de distance horizontale, pas une altitude max**
+
+Config vérifiée dans `pg/autopilot.h` : `maxDistanceFromHomeM` (mètres, 0 = désactivé, défaut 0) et
+`geofenceAction` (`AP_GEOFENCE_LAND` = atterrir sur place, défaut le plus sûr ; `AP_GEOFENCE_RTH` =
+retour au point de départ puis atterrissage). Enforcement vérifié dans `checkGeofence()`
+(`flight/flight_plan_nav.c`) : à chaque cycle, si `GPS_distanceToHome` dépasse `maxDistanceFromHomeM`,
+l'action configurée est déclenchée immédiatement. **Important, point non approximé :** c'est une
+limite de **distance horizontale** depuis le point de décollage (un cylindre, pas un plafond) —
+**aucune limite d'altitude maximale n'a été trouvée** dans tout le code consulté (seul
+`launch_max_altitude` existe, mais c'est un paramètre d'assistance au lancement d'une aile, sans
+rapport avec une limite de sécurité en vol).
+
+**Condition d'activation du mur, vérifiée et non évidente** : `checkGeofence()` n'est appelé que si
+`fp.state == FP_NAV_TARGETING || fp.state == FP_NAV_HOLDING` (`flight_plan_nav.c`, ligne ~2493), et
+cette machine à états n'avance que si `flightPlanNavUpdate()` est appelé depuis `fc/core.c`, lui-même
+conditionné à `autopilotRequested == true`. Cette variable est vraie dans 3 cas précis
+(`fc/core.c` ~ligne 1193-1198) :
+- le switch **`BOXAUTOPILOT`** est actif (mode Autopilote/Position-Hold engagé), ou
+- un retour via `BOXGPSRESCUE` est en cours (voir point 2 ci-dessous, `rescueSwitchRequest`), ou
+- un failsafe est en phase `FAILSAFE_AUTOPILOT`.
+
+**Donc le mur virtuel ne protège pas en permanence en vol manuel (Acro/Angle/Horizon) sans navigation
+active** — il faut que le mode Autopilote soit engagé (par switch, ou automatiquement via GPS Rescue
+ou un failsafe) pour que la limite de distance soit effectivement surveillée et appliquée.
+
+**2. Le retour automatique séparé = `BOXGPSRESCUE`, déclenché par un switch dédié**
+
+Confirmé : `BOXGPSRESCUE` est un mode boîte (box mode) comme n'importe quel autre, assignable à un
+switch EdgeTX via un canal AUX exactement comme documenté en 4.5 — aucune mécanique Lua ou EdgeTX
+spécifique, c'est la chaîne standard switch→canal→mode Betaflight. Deux implémentations coexistent
+dans le code de cette version, vérifiées toutes les deux :
+- **Pour un multirotor** (notre cas) : un contrôleur dédié `gpsRescueUpdate()`
+  (`flight/gps_rescue_multirotor.c`, tâche planifiée à fréquence fixe `TASK_GPS_RESCUE_RATE_HZ`) gère
+  lui-même la montée initiale (`initialClimbM`, `ascendRate`), l'altitude de retour
+  (`returnAltitudeM`), la vitesse de croisière du retour (`groundSpeedCmS`), la phase de descente
+  (`descentDistanceM`, `descendRate`), des vérifications de cohérence (`sanityChecks`), un nombre
+  minimum de satellites GPS (`minSats`) et une option pour autoriser l'armement sans fix GPS
+  (`allowArmingWithoutFix`) — tous ces champs confirmés dans `pg/gps_rescue_multirotor.h`.
+- **Un second chemin, plus récent, coexiste** dans `fc/core.c` (~lignes 1167-1188) : tenir
+  `BOXGPSRESCUE` déclenche aussi `flightPlanNavStageRescuePlan()`, qui tente de faire voler un plan de
+  retour via le même moteur de navigation générique que l'Autopilote (`flight_plan_nav.c`), avec
+  dégradation automatique vers une simple descente contrôlée en altitude si aucun point de départ ou
+  fix GPS n'est disponible pour planifier un vrai retour. **Je n'ai pas élucidé lequel des deux
+  chemins est réellement actif en pratique sur cette version précise** (les deux existent dans le
+  code lu, possible coexistence ancien/nouveau système en cours de transition) — à creuser plus avant
+  si tu as besoin d'une certitude totale sur ce point précis.
+- Dans les deux cas, **`BOXGPSRESCUE` est bien indépendant du mur de geofence** décrit au point 1 : tu
+  peux l'assigner à son propre switch sans toucher à `BOXAUTOPILOT`, exactement comme demandé.
+
+**Pour mémoire, gimbal/LED/modules** : mécanisme déjà entièrement vérifié en 4.5 (sorties PWM/on-off
+du récepteur ELRS autonome, ou canaux AUX vers Betaflight) — rien de nouveau à ajouter ici, ces
+deux sujets (geofence/RTH d'un côté, accessoires de l'autre) sont des mécanismes séparés qui peuvent
+coexister sans conflit sur les mêmes 12 canaux disponibles.
 
 ---
 
@@ -984,3 +1045,11 @@ testées sans contrepartie CMake — un autre type de bug échapperait à cette 
   fréquences, PWM 10 kHz pour dimming, on/off numérique, DShot, réaffectation série/I2C, polarité de
   sortie configurable). Chemin Betaflight explicitement marqué non vérifié faute de lecture du code
   correspondant, ainsi que l'encodeur rotatif comme source de canal potentielle.
+- 2026-12-18 — Ajout de la section 4.6 : vérification côté Betaflight du geofence Autopilot
+  (`maxDistanceFromHomeM`/`geofenceAction`, `checkGeofence()` dans `flight_plan_nav.c`) — confirmé
+  comme une limite de **distance horizontale** depuis le point de départ, pas une altitude max
+  (aucune trouvée), et active seulement quand `BOXAUTOPILOT` est engagé (ou pendant un retour
+  GPS Rescue ou un failsafe autopilote), pas en permanence en vol manuel. Et du retour automatique
+  séparé `BOXGPSRESCUE` (`gps_rescue_multirotor.c` pour le contrôleur dédié multirotor, plus un
+  second chemin via `flight_plan_nav.c` dont la coexistence exacte avec le premier reste à
+  élucider). Les deux sont bien indépendants l'un de l'autre.
