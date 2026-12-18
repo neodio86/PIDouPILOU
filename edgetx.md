@@ -47,7 +47,7 @@ implémentation au bon bus I2C et à la bonne adresse pour l'appareil concerné.
 - `gui/colorlcd/` : interface couleur moderne, basée sur le moteur graphique **LVGL**
   (`LvglWrapper.cpp`, `lv_conf.h`), avec ses propres sous-dossiers `model/`, `setup_menus/`,
   `mainview/`, `libui/`, `controls/`, `layouts/`. C'est le dossier où vit la refonte UI "Milky Way",
-  et celui où se trouve le bug PA01 documenté dans `BUG-PA01-TACTILE.md`.
+  et celui où se trouve le bug PA01 documenté dans `EDGETX-BUGS.md`.
 - `gui/common/`, `gui/navigation/` : partagés entre les deux familles (dont le nouveau menu rapide
   à deux niveaux).
 
