@@ -143,24 +143,38 @@ de chaque rapprochement.
   cadres ci-dessus, qui sont à 14 mm) — l'un des « Canopy II for O4 Air Unit » restants peut
   convenir, mais là encore sans certitude à partir du seul nom de l'article.
 
-### Hélices restantes, non rattachées avec certitude à l'un des 3 cadres ci-dessus
+### Meteor75 Pro P1 Brushless Whoop Quadcopter — 1 (quad complet RTF, pas un cadre nu, configuré en
+version « P1 » / ArtLynk — cf. section 6)
+
+Traité ici comme un 4ᵉ cadre pour la cohérence du regroupement vis/hélices, même s'il est acheté
+assemblé (FC Matrix 1S 3IN1 déjà intégré, cf. section 3) plutôt que comme pièce détachée.
+
+| Spec | Valeur |
+|---|---|
+| Wheelbase | 80,8 mm |
+| Poids (quad complet) | 37,5 g |
+| Moteurs | 1102, 22000 KV |
+| Autonomie annoncée | 5 min 30 |
+
+Trou de fixation moteur et espacement de fixation caméra : **non trouvés** dans les fiches
+consultées (specs données pour le quad assemblé, pas pour le cadre nu séparément).
+
+- **Pack de vis** : BETAFPV Drone Screw Pack – Air65/Air75/Meteor65 Pro/Meteor75 Pro/Cetus Pro (1) —
+  correspondance directe au nom (le Meteor75 Pro y figure explicitement).
+- **Hélice** : 45 mm, 3 pales — d'après une source comparative (non officielle BETAFPV), le
+  Meteor75 Pro utilise le même diamètre/nombre de pales que le Pavo Pico II. Correspondrait à
+  « Gemfan 1811 45mm-3 » (1,5mm, 12 pcs/lot) comme stock dédié, **à vérifier directement sur une
+  fiche officielle BETAFPV du Meteor75 Pro** (non consultée telle quelle pour cette spec précise).
+
+### Hélices restantes, non rattachées avec certitude à l'un des 4 cadres ci-dessus
 
 | Article | Variante | Qté |
 |---|---|---|
 | Gemfan Hurricane 2015-2 | Bleu, 1,5mm, 8 pcs/lot | 1 lot |
 | Gemfan 1816-3 | 1,5mm, 8 pcs/lot | 1 lot |
-| Gemfan 1811 45mm-3 | 1,5mm, 12 pcs/lot | 1 lot |
 
-Le « Gemfan 1811 45mm-3 » est probablement du stock pour le **Meteor75 Pro P1** (section 7, RTF
-complet, hors des 3 cadres Pavo) : une source officielle confirme que le Meteor75 Pro utilise,
-comme le Pavo Pico II, des hélices tri-pales 45mm. Les deux autres (Hurricane 2015-2, 1816-3) sont
-plus petites et **restent non attribuées avec certitude** — non vérifié à quel usage elles
-correspondent dans cette commande.
-
-### Pack de vis non lié aux 3 cadres Pavo
-
-Le pack **BETAFPV Drone Screw Pack – Air65/Air75/Meteor65 Pro/Meteor75 Pro/Cetus Pro** correspond
-au **Meteor75 Pro P1** complet (RTF, section 7), pas à l'un des 3 cadres Pavo ci-dessus.
+Plus petites que toutes les hélices officiellement documentées ci-dessus (40/45/56mm) — **non
+vérifié** à quel usage elles correspondent dans cette commande.
 
 ### Canopies et accessoires de cadre restants (non départagés avec certitude)
 
@@ -190,6 +204,8 @@ explicitement : le Meteor75 Pro P1 « n'inclut pas d'Air Unit DJI O4 — le VTX 
 P1 HD VTX ».
 
 - **Système analogique générique** : 5.8G VTX Antenna Packet — matériel 5.8GHz analogique classique.
+- Specs mécaniques du Meteor75 Pro P1 (wheelbase, poids, moteurs, pack de vis/hélice assortis) :
+  regroupées en section 5 avec les 3 cadres Pavo, pour cohérence du classement par cadre.
 - **Écosystème ArtLynk / P1 (propriétaire BETAFPV, non documenté dans ce monorepo)** : P1 Air Unit
   HD VTX, Meteor75 Pro P1 (FC Matrix 1S 3IN1 intégré), VR04 HD Pro FPV Goggles. Protocole vidéo
   propriétaire distinct de CRSF/ELRS et du menu VTX générique documenté dans `edgetx.md` section 4.4
@@ -256,3 +272,6 @@ Betaflight). Le dissipateur alu est probablement destiné au Matrix FC/ESC ou à
 - Attribution exacte des 3 canopies « Canopy II for O4 Air Unit » et de la « Canopy for O4 Air
   Unit » (Green) à un cadre précis — seul le rapprochement par génération de bracket (I vs II) a pu
   être fait, pas une correspondance certaine par cadre individuel.
+- Spec officielle BETAFPV (pas seulement comparative) de l'hélice du Meteor75 Pro P1, et trou de
+  fixation moteur / espacement de fixation caméra de ce quad — non trouvés dans les fiches
+  consultées pour ce modèle précis (section 5).
