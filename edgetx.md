@@ -353,12 +353,38 @@ firmware avant d'aller plus loin.
    une demande explicite de DFU, et s'il n'y en a pas, saute directement vers le firmware
    (`jumpTo(APP_START_ADDRESS)`) — les étapes suivantes ne concernent donc que ce qui se passe
    *après* ce saut (ou directement en simulateur, qui n'a pas de bootloader séparé).
-1. `main()` (`edgetx.cpp`) : `boardInit()` (horloges, GPIO, périphériques bas niveau) →
-   `modulePortInit()` + `pulsesInit()` (les ports des modules RF sont initialisés **avant tout le
-   reste**, y compris avant l'écran) → `initLvgl()` (écrans couleur uniquement) →
-   `checkValidMCU()` → **`IS_FIRMWARE_COMPATIBLE_WITH_BOARD()`** : si ce firmware a été compilé pour
-   une autre révision de carte, écran d'erreur fatale immédiat (`STR_WRONG_PCBREV`) — avant même de
-   lancer les tâches RTOS.
+1. `main()` (`edgetx.cpp`) : `boardInit()` → `modulePortInit()` + `pulsesInit()` (ports RF avant
+   tout le reste, y compris l'écran) → `initLvgl()` (couleur) → `checkValidMCU()` →
+   `IS_FIRMWARE_COMPATIBLE_WITH_BOARD()`.
+
+   **`boardInit()` en détail** (vérifié pour la famille `rm-h750`, donc la GX10, dans
+   `boards/rm-h750/board.cpp`) — ordre exact du code, avec une dépendance explicitement commentée
+   par les auteurs : activation des interruptions → rétroéclairage (bas niveau) → LED → **ports des
+   modules RF** (`boardInitModulePorts()`) → alimentation, délais, minuteries → chargeur USB → LED
+   de boot → **flash externe** (`ExtFLASH_InitRuntime()` + enregistrement des pilotes flash interne
+   et QSPI externe — ce découpage flash interne/QSPI est la base du support `.uf2`, et explique la
+   différence 16 Mo/8 Mo de QSPI documentée dans `FAMILLE-EDGETX.md`) → USB → bandeau LED RGB →
+   touches, interrupteurs, molette, écran tactile, audio, ADC, retour haptique → **`rtcInit()`**,
+   avec un commentaire du code source lui-même : *"RTC must be initialized before
+   rambackupRestore() is called"* (ça confirme et explique la dépendance déjà notée en section 3.f :
+   la restauration RAM après crash a besoin de l'horloge RTC déjà prête) → et **en tout dernier**,
+   `gyroInit()` — c'est exactement l'appel qui déclenche le tableau `_imu_candidates[]` détaillé en
+   section 1.1.
+
+   **`checkValidMCU()` en détail** : lit le registre matériel **`DBGMCU->IDCODE`** du STM32 — un
+   identifiant gravé dans le silicium par ST — et le compare à l'identifiant attendu pour la
+   famille de puce ciblée par la compilation (ex: `0x450` pour STM32H750/H747/H743). Si ça ne
+   correspond pas, écran fatal "Wrong MCU" : c'est une vérification **au niveau du silicium**, donc
+   différente de la suivante.
+
+   **`IS_FIRMWARE_COMPATIBLE_WITH_BOARD()` — précision importante** : cette macro n'existe **que**
+   pour la famille `horus` (X10/X10 Express/X12S — plusieurs révisions de carte vendues sous le
+   même nom commercial au fil des ans) et pour la carte de dev `stm32h7s78-dk` (toujours vraie) —
+   fait vérifié par recherche exhaustive, aucun autre des 62 appareils ne définit cette macro. Ce
+   n'est donc **pas** une vérification universelle à tous les appareils, contrairement à ce que ma
+   formulation précédente laissait penser : elle compare un octet d'option matériel détecté au
+   runtime (`hardwareOptions.pcbrev`) à la révision de PCB attendue, spécifiquement parce que la
+   gamme Horus a connu plusieurs révisions de carte sous un même nom.
 2. `tasksStart()` (`tasks.cpp`) — **plus d'étapes ici que ce qui avait été dit précédemment** :
    a. Crée le mutex audio, initialise les files de télémétrie (si `LUA`), démarre le CLI (hors
       simulateur).
@@ -371,10 +397,16 @@ firmware avant d'aller plus loin.
       1 ms fait aussi avancer le tic d'animation LVGL (`lv_tick_inc(1)`).
    c. Crée les tâches RTOS `menus` et `audio` (si `AUDIO`) — mais elles ne tournent pas encore : une
       tâche FreeRTOS créée n'est exécutée qu'une fois l'ordonnanceur démarré.
-   d. **`RTOS_START()`** — c'est l'instruction qui démarre réellement l'ordonnanceur FreeRTOS et lui
-      cède la main : avant cet appel, le firmware tourne encore sur la pile d'exécution initiale à
-      une seule tâche ; après, c'est le planificateur RTOS qui décide quelle tâche s'exécute. Cet
-      appel ne retourne jamais sur le matériel réel.
+   d. **`RTOS_START()`** — vérifié dans `rtos.h` : sur le matériel réel (`FREE_RTOS`), c'est
+      littéralement `vTaskStartScheduler()`, l'appel standard FreeRTOS qui démarre l'ordonnanceur et
+      **ne retourne jamais** en fonctionnement normal. En simulateur, c'est une fonction **vide**
+      (`{}`) — logique, puisque le simulateur utilise déjà les threads natifs de l'OS hôte
+      (`os/task_native.cpp`, section 1.11) plutôt qu'un vrai ordonnanceur à démarrer. Avant cet
+      appel, le firmware tourne sur la pile d'exécution initiale à une seule tâche ; après, c'est le
+      planificateur RTOS qui décide quelle tâche s'exécute. Dans la boucle `menusTask` (point 5),
+      le rythme de 50 ms est tenu par `sleep_until()`, qui n'est lui-même qu'un habillage direct de
+      `vTaskDelayUntil()` (FreeRTOS) — le mécanisme standard de délai "à heure absolue" qui
+      compense la durée déjà écoulée, pour éviter la dérive d'un simple `sleep(50)` répété.
    Le mixeur n'est **pas** créé ici directement — il l'est plus tard, depuis la tâche `menus`
    (point 4 ci-dessous).
 3. La tâche `menus` (`menusTask()`) exécute d'abord **`edgeTxInit()`** (`edgetx.cpp`), en détail
@@ -421,6 +453,13 @@ firmware avant d'aller plus loin.
 6. **Extinction** : dès que `pwrCheck()` retourne "éteint", la boucle se termine, un bitmap de mise
    en veille est dessiné, `edgeTxClose()` puis le hook `customShutdownActions()` (vide par défaut,
    surchargeable par carte) sont appelés, et enfin **`boardOff()`** coupe réellement l'alimentation.
+   **`boardOff()` en détail** (vérifié pour `rm-h750`) : éteint l'écran (`lcdOff()`) → **attend que
+   le bouton d'alimentation soit relâché** dans une boucle active qui continue d'armer le watchdog
+   (`WDG_RESET()`) pendant l'attente, pour ne pas se faire reset pendant qu'on tient le bouton →
+   coupe le SysTick → arrête le retour haptique → désactive le registre de sauvegarde RTC →
+   **`pwrOff()`**, la coupure matérielle réelle de l'alimentation. C'est pour ça qu'il faut maintenir
+   le bouton un instant pour éteindre la radio : le firmware attend explicitement le relâchement
+   avant de couper, pour distinguer un appui volontaire d'un rebond électrique du bouton.
 7. **En parallèle, la tâche `audio`** (si `AUDIO`) tourne sa propre boucle indépendante : attend que
    la file audio soit démarrée, patiente 1 s de plus sur certaines cibles (TX16S, X12S, F16, V16 —
    le temps que l'ampli audio physique se stabilise), puis boucle toutes les **4 ms** (un rythme
@@ -486,3 +525,11 @@ testées sans contrepartie CMake — un autre type de bug échapperait à cette 
   d'extinction `edgeTxClose`/`customShutdownActions`/`boardOff`), et de la tâche `audio` en
   parallèle (délai de stabilisation ampli sur certaines cibles, cadence de 4 ms). Avec ceci, la
   chaîne de démarrage est couverte du tout premier cycle d'horloge jusqu'à l'extinction.
+- 2026-12-18 — Passe "en profondeur" sur les fonctions qui restaient des boîtes noires : contenu
+  réel de `boardInit()` pour `rm-h750` (ordre exact, avec la dépendance RTC-avant-rambackup
+  commentée dans le code source lui-même, et `gyroInit()` en tout dernier), de `checkValidMCU()`
+  (comparaison de l'ID silicium STM32 `DBGMCU->IDCODE`, distincte de la vérification de révision de
+  carte), de `IS_FIRMWARE_COMPATIBLE_WITH_BOARD()` (**correction** : n'existe que pour la famille
+  Horus et la carte de dev, pas universelle à tous les appareils), de `RTOS_START()`/`sleep_until()`
+  (habillages directs de `vTaskStartScheduler()`/`vTaskDelayUntil()` de FreeRTOS), et de
+  `boardOff()` (attente du relâchement du bouton d'alimentation avec armement continu du watchdog).
