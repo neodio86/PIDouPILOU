@@ -9,6 +9,12 @@
 > versions de firmware suivies dans ce monorepo, plutôt que de garder les firmwares d'origine des
 > fabricants — déjà acté pour l'ELRS (tous les modules reflashés en 4.2, section 3) et visé de la
 > même façon pour Betaflight/ESC (section 3).
+>
+> **Convention de présentation des comparatifs** : tout tableau comparatif de cette fiche (et des
+> autres fiches du projet) classe par niveaux hiérarchiques **clairement séparés** — un bloc/titre
+> par niveau (ex. diamètre d'arbre → diamètre/taille avec compatibilité → sous-tableau pales/pas à
+> taille égale), jamais une table plate à colonnes répétées. Voir section 5 ci-dessous (hélices)
+> pour le modèle de référence.
 
 ## 1. Radios (émetteurs, TX)
 
