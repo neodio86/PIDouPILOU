@@ -105,10 +105,84 @@ Ce tableau illustre concrètement la section 2 : plus la tension du pack augment
 plus le KV du moteur choisi par le fabricant diminue, pour viser une plage de RPM similaire sans
 dépasser les limites électriques et mécaniques du système.
 
+## 8. Vérification empirique (datasheets constructeur RCinpower, mesures banc d'essai)
+
+Les fiches techniques officielles du fabricant pour deux moteurs donnent des mesures réelles
+(tension, courant, poussée, puissance), ce qui permet de confronter la théorie de la section 1 à
+des chiffres mesurés plutôt qu'à des formules seules.
+
+### RCinpower GTS V3 1003-18000KV (datasheet constructeur)
+
+Specs confirmées par cette fiche (corrige/précise `INVENTAIRE-MATERIEL.md` section 4) :
+configuration 9N12P, stator ⌀10×3mm, axe 1,5mm, dimension moteur ⌀13,5×9,2mm, poids 3,45g (câble
+5cm), **résistance interne 68mΩ** (confirme la valeur de pyrodrone.com citée précédemment ;
+contredit la valeur de 162mΩ trouvée sur une autre page getfpv.com du même moteur — écart non
+résolu entre deux pages du même revendeur, à ne pas trancher par approximation), 1S uniquement,
+courant à vide 1,3A @5V. **Incohérence relevée dans la fiche elle-même, non résolue** : les lignes
+« Max Continuous Power(W) 3S : 54 » et « Max Current(3S) : 14,6A » mentionnent du 3S alors que la
+ligne « No. of Cells (Lipo) » du même tableau indique 1S — possible réemploi d'un gabarit de fiche
+commun à plusieurs moteurs de la gamme, non expliqué par le document lui-même.
+
+**Patron de perçage corrigé** : le schéma coté de cette fiche montre **3 trous M1,4 sur un cercle
+⌀6,60mm**, et séparément **2 trous M2** (pas 4). Ceci **corrige** la section 4 de
+`INVENTAIRE-MATERIEL.md`, qui supposait par erreur une compatibilité avec le patron 4×M2/⌀9mm du
+Pavo20 Pro II : avec seulement 2 trous M2 sur le moteur contre 4 attendus par le cadre, la fixation
+aux 4 points prévus par le Pavo20 Pro II n'est **pas assurée** — seul le patron 3×M1,4/⌀6,6mm
+(Pavo Femto, Pavo Pico II) correspond avec certitude.
+
+Mesures de poussée/puissance à 3,7V (1S), hélices différentes, à 50% et 100% de commande :
+
+| Hélice | 50% : courant/poussée/puissance/rendement | 100% : courant/poussée/puissance/rendement |
+|---|---|---|
+| GF1608R×3 | 2,5A / 36g / 9,3W / 3,89 g/W | 8,7A / 87g / 32,2W / 2,70 g/W |
+| GF1609R×4 (= « Gemfan 40mm-4 1609 » de la commande) | 2,3A / 41g / 8,5W / 4,82 g/W | 9,7A / 94g / 35,9W / 2,62 g/W |
+| GF1635R×3 | 2,3A / 37g / 8,5W / 4,35 g/W | 8,7A / 87g / 32,2W / 2,70 g/W |
+| GF1635R×4 (proche de « Gemfan 40mm-4 1636 » de la commande, à 1 chiffre près) | 2,6A / 43g / 9,6W / 4,47 g/W | 9,7A / 95g / 35,9W / 2,65 g/W |
+| GF45mm×2 | 2,5A / 40g / 9,3W / 4,32 g/W | 8,9A / 95g / 32,9W / 2,89 g/W |
+| GF45mm×3 | 2,9A / 47g / 10,7W / 4,38 g/W | 10,8A / 104g / 40,0W / 2,60 g/W |
+
+Point utile : la référence **« GF1609R×4 » testée par le fabricant correspond exactement** à
+l'article « Gemfan 40mm-4 1609 » déjà présent dans la commande (section 5 de l'inventaire) — c'est
+donc une combinaison moteur/hélice directement validée par le constructeur, indépendamment de la
+question de savoir à quel cadre elle est destinée. Sur toutes les lignes, le rendement (g/W) chute
+entre 50% et 100% de commande, confirmant qualitativement la section 1 (efficacité qui diminue avec
+le régime).
+
+### RCinpower « Freestyle » 1102-21000KV (datasheet constructeur, moteur distinct de la gamme
+« LAVA 1102 14000KV » citée en section 7 — marques/modèles différents, même code de taille
+« 1102 » par coïncidence de nomenclature, à ne pas confondre)
+
+Specs : stator ⌀11mm (famille 1102), axe 1,5mm, dimension ⌀13,8×13,6mm, patron de perçage 3×M1,4
+sur ⌀6,6mm (compatible Pavo Femto / Pavo Pico II, section 5), câble 28AWG, connecteur JST 1,25 3 broches.
+
+Mesures de charge avec hélice GF1811-3, de 30% à 100% de commande (tension sous charge, courant,
+régime, poussée, rendement, puissance d'entrée) :
+
+| Commande | Tension | Courant | Régime (RPM) | Poussée | Rendement | Puissance |
+|---|---|---|---|---|---|---|
+| 30% | 3,92V | 0,80A | 16 081 | 9,6g | 3,05 g/W | 3,1W |
+| 50% | 3,90V | 2,52A | 25 443 | 24,8g | 2,53 g/W | 9,8W |
+| 70% | 3,87V | 4,73A | 33 111 | 42,4g | 2,31 g/W | 18,3W |
+| 100% | 3,81V | 9,18A | 41 913 | 66,6g | 1,91 g/W | 35,0W |
+
+**Vérification des lois de la section 1 sur mesures réelles** (entre 30% et 100%, régime ×2,61) :
+- Poussée : ×6,94, soit poussée ∝ RPM^2,02 — **quasiment identique à la loi théorique T ∝ N²**.
+- Puissance : ×11,3, soit puissance ∝ RPM^2,53 — **inférieure à la loi théorique P ∝ N³** ; l'écart
+  s'explique par des pertes réelles (rendement du moteur qui varie avec la charge, frottements,
+  effets d'échelle sur une hélice de cette taille) non modélisées par la théorie simple du disque
+  actuateur.
+- La tension sous charge chute légèrement avec le courant tiré (3,92V à 30% → 3,81V à 100%),
+  confirmation directe de la chute de tension décrite en section 2 et 4.
+
 ## Ce qui reste à vérifier (honnête, non comblé par approximation)
 
-- Valeurs exactes de résistance interne (R_interne) des moteurs RCinpower 1003 et LAVA 1102/1104 —
-  non recherchées ici, nécessaires pour un calcul précis du RPM réel en charge (section 2).
+- Écart non résolu entre deux valeurs de résistance interne du RCinpower 1003 selon la source
+  (68mΩ sur la datasheet constructeur et sur pyrodrone.com, 162mΩ sur une autre page getfpv.com).
+- Valeur de résistance interne du moteur « Freestyle » 1102-21000KV et des LAVA 1102/1104 (stock
+  Pavo) — non trouvée dans les documents consultés ici.
+- Si les 2 trous M2 du RCinpower 1003 peuvent mécaniquement s'aligner avec 2 des 4 trous du patron
+  Pavo20 Pro II (fixation partielle à 2 points plutôt que 4) — non vérifié, dépend de l'espacement
+  angulaire exact des deux patrons, non comparable à partir des seules fiches consultées.
 - Courbes poussée/courant réelles (bancs d'essai) des hélices Gemfan associées à chaque moteur —
   cette fiche donne les lois physiques générales (section 1), pas des mesures chiffrées
   spécifiques aux références exactes commandées.

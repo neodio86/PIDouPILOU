@@ -73,16 +73,18 @@ en cas de passage à AM32.
 |---|---|
 | RCinpower GTS V3 1003 18000Kv | 5 |
 
-**Specs confirmées (manuel RCinpower, rotorama.com, rcdrone.top)** : stator 10mm × 3mm, axe 1,5mm,
-alimentation **1S uniquement** (3,7V, 18000KV), **trou de fixation double** : soit 3 vis M1,4 sur
-un cercle de 6,6mm de rayon, soit vis M2 avec un espacement de 9mm — deux patrons de perçage selon
-le cadre.
+**Specs confirmées (datasheet constructeur RCinpower, cf. `PHYSIQUE-DRONES.md` section 8)** :
+configuration 9N12P, stator ⌀10×3mm, axe 1,5mm, dimension moteur ⌀13,5×9,2mm, poids 3,45g,
+résistance interne 68mΩ, alimentation **1S uniquement** (3,7-4,2V, 18000KV). Patron de perçage :
+**3 trous M1,4 sur un cercle ⌀6,6mm**, et séparément **2 trous M2** (pas 4 — correction par rapport
+à une estimation précédente faite sans la datasheet constructeur).
 
 **Compatibilité mécanique avec les cadres (section 5)** :
 - Pavo Femto (trou moteur 3×M1,4, ø6,6mm) et Pavo Pico II (idem) : **patron de perçage compatible**
-  (3×M1,4/6,6mm).
-- Pavo20 Pro II (trou moteur 4×M2, ø9mm) : **patron de perçage compatible** également (l'autre
-  perçage du même moteur, M2/9mm).
+  (3×M1,4/6,6mm correspond exactement).
+- Pavo20 Pro II (trou moteur 4×M2, ø9mm) : **non confirmé** — le moteur n'a que 2 trous M2, pas 4 ;
+  une fixation aux 4 points prévus par ce cadre n'est pas assurée (détail dans
+  `PHYSIQUE-DRONES.md` section 8).
 - Meteor75 Pro P1 : trou de fixation moteur **non trouvé** pour ce modèle précis — non vérifiable.
 
 **Mais incompatibilité électrique probable** : ce moteur est annoncé **1S uniquement** par son
@@ -299,6 +301,7 @@ Betaflight). Le dissipateur alu est probablement destiné au Matrix FC/ESC ou à
   fixation moteur / espacement de fixation caméra de ce quad — non trouvés dans les fiches
   consultées pour ce modèle précis (section 5).
 - Destination réelle des 5 moteurs RCinpower GTS V3 1003 18000KV (section 4) : patron de perçage
-  compatible avec les 4 cadres, mais moteur annoncé **1S uniquement** alors que 3 des 4 cadres
-  achetés sont en 2S/3S/4S — à clarifier si un 5ᵉ build 1S est prévu ou si un des cadres existants
-  sera reconfiguré en 1S.
+  confirmé compatible avec Pavo Femto et Pavo Pico II uniquement (3×M1,4/⌀6,6mm), pas confirmé
+  avec le Pavo20 Pro II (2 trous M2 sur le moteur contre 4 attendus par le cadre) ; et moteur
+  annoncé **1S uniquement** alors que 3 des 4 cadres achetés sont en 2S/3S/4S — à clarifier si un
+  5ᵉ build 1S est prévu ou si un des cadres existants sera reconfiguré en 1S.
