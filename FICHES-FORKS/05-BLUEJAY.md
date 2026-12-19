@@ -87,3 +87,51 @@ dépôt. Flash série alternatif via script `tools/efm8load.py` + cible Makefile
 - Deux dépôts historiques du nom « Bluejay » à ne pas confondre (`mathiasvr/bluejay` original vs
   `bird-sanctuary/bluejay`, ce dépôt) — le CHANGELOG garde la trace de l'ancien, pas du nouveau.
 - Changelog généré via `npx mathiasvr/generate-changelog`, autre trace de l'héritage historique.
+
+## 6. Document fourni (synthèse de « Bluejay.asm » v0.19.2) — écart de version avec ce dépôt
+
+> Un document utilisateur (« Bluejay v0.19.2 – synthèse de Bluejay.asm ») a été fourni pour ce
+> firmware. **Écart constaté et vérifié par lecture directe du code** (`bluejay/src/`, commit
+> `d47149e5` / tag `v0.21.1-RC1`, confirmé section 1 ci-dessus) : le document décrit **une version
+> antérieure et une structure de fichier différente** de celle réellement présente sur `test`.
+
+| Point | Document fourni | Dépôt réel (`test`, v0.21.1-RC1) |
+|---|---|---|
+| Version | v0.19.2, commit `b803b8d`, 26/02/2023 | v0.21.1-RC1 (voir section 1) |
+| Structure du fichier | 1 seul fichier `Bluejay.asm`, **4 676 lignes**, tout le firmware dedans | `src/Bluejay.asm` = **1 120 lignes** (programme principal) + 14 fichiers `src/Modules/*.asm` (ex. `DShot.asm`, `Commutation.asm`, `Isrs.asm`, `Scheduler.asm`, `Timing.asm`, `Eeprom.asm`, `Settings.asm`…), **5 490 lignes** au total dans `Modules/` |
+| Conséquence | Tous les numéros de ligne du document (ex. « commutation lignes 1987-2968 ») | **ne correspondent à aucun emplacement du code actuel** — le code a été réorganisé en modules entre ces deux versions |
+
+**Donc :** les numéros de ligne cités par le document ne sont pas réutilisables ici. Seul le contenu
+conceptuel a été confronté au code actuel (`Modules/Enums.asm`, `Settings/BluejaySettings.asm`,
+`Modules/DShot.asm`, lus directement) :
+
+| Élément du document | Toujours vrai en v0.21.1-RC1 ? | Vérification |
+|---|---|---|
+| Commutation 6 états, sans capteur (BEMF), séquence 15°/15°/7,5°/22,5° | Non revérifié ligne à ligne (module `Commutation.asm` non lu en entier cette session) — **non contredit** par ce qui a été lu | — |
+| Codes des commandes DShot (1-5 bips, 6 info ESC, 7/8 sens, 9/10 bidir, 12 sauvegarde, 13/14 EDT, 20/21 sens temporaire) | **Oui, identique** | `Modules/Enums.asm:54-68` — correspondance exacte, y compris `CMD_ESC_INFO EQU 6` (absent du tableau du document) |
+| `Direction` défaut = 1 (normal) | Oui | `BluejaySettings.asm:34` |
+| `Comm timing` défaut = 4 | Oui | `BluejaySettings.asm:35` |
+| `Demag comp` défaut = 2 | Oui | `BluejaySettings.asm:36` |
+| `Braking strength` défaut = 255 (100 %) | Oui | `BluejaySettings.asm:49` |
+| `Beacon delay` défaut = 10 min | Oui (valeur 4 = 10 m) | `BluejaySettings.asm:37` |
+| `Temperature protection` défaut = 140 °C | **Non** — défaut réel = **0 = désactivée** (le document le notait déjà lui-même comme nuance : « désactivée par défaut dans le code actuel ») | `BluejaySettings.asm:38`, `DEFAULT_PGM_ENABLE_TEMP_PROT EQU 0` |
+| `Startup power min/max` défaut = 51 / 25 | **Non — changé** : défaut réel = **21 / 5** | `BluejaySettings.asm:43,46` |
+| Réglage `Safety arm` (bloque le démarrage tant que l'EDT n'est pas confirmée active) | **Absent du document** (ajout postérieur à v0.19.2) | `BluejaySettings.asm:50`, déjà documenté section 3 de cette fiche (`Pgm_Safety_Arm`) |
+
+**Conclusions du document à prendre avec cette réserve de version**, reprises telles quelles mais
+non re-vérifiées ligne à ligne sur le code actuel : principe de commutation BEMF/PWM amortie,
+mécanisme de télémétrie DShot bidirectionnel (régime + EDT température/statut/debug toutes les
+256 ms), absence de tension/courant en EDT (cohérent avec la section 3 ci-dessus, vérifiée
+indépendamment), et les points projet suivants :
+
+| Sujet | Conséquence pour le projet | Statut |
+|---|---|---|
+| `dshot_bidir` et `motor_poles` doivent être corrects côté Betaflight pour lire le régime | Prérequis des tests 1.4/2.1 du protocole de diagnostic | Non re-vérifié sur ce dépôt cette session |
+| Betaflight n'envoie la commande EDT (13) qu'à l'armement (`fc/core.c`) → température ESC indisponible moteurs désarmés | Confirme qu'elle reste en annexe du bilan de vol | Cohérent avec la logique EDT vue section 3 ; fichier `fc/core.c` non relu cette session |
+| Sens de rotation corrigible sans PC via les commandes DShot 7/8 puis 12 (onglet Moteurs/CLI Betaflight) | Piste de correction depuis la radio | Confirmé par les codes de commande (tableau ci-dessus) |
+| Armement de l'ESC : consigne nulle ~300 ms avant de pouvoir tourner | Le diagnostic doit envoyer une consigne nulle ≥ 300 ms avant le premier test | Non re-vérifié (valeur du document, module `Isrs.asm`/état `arming_wait` non relu) |
+
+**Non trouvé / à vérifier** : la version exacte flashée sur les ESC physiques de la Matrix 1S n'est
+confirmée par aucune lecture d'EEPROM réelle (`ESC Configurator`) — le dépôt donne la version
+*source*, pas la version *flashée à l'usine* (BetaFPV peut avoir programmé d'autres valeurs, le
+document fourni le signalait déjà).

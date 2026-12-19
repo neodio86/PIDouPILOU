@@ -34,6 +34,16 @@ expose un protocole de configuration (MSP) à un ordinateur externe.
   implicitement `AIR`, suivi d'un suffixe d'état de désarmement (`*`/`!`/`?`).
 - Les modes `BOXAUTOPILOT` et `BOXGPSRESCUE` sont des box modes standards activés par un canal AUX
   transporté par ELRS — aucune particularité CRSF propre à ces modes.
+- **Cadencement de la télémétrie** (vérifié `telemetry/crsf.c:82`) : `CRSF_CYCLETIME_US = 100000` —
+  toutes les trames de télémétrie programmées (batterie, attitude, mode de vol, GPS/baro si
+  présents) sont réparties dans un cycle de **100 ms (10 Hz)**, pas envoyées à chaque trame reçue.
+- **Document fourni (CRSF/télémétrie GX10↔ELRS↔Betaflight, 19/12/2026) — point non vérifiable dans ce
+  monorepo** : le document indique la cible `BETAFPVG473` pour la Matrix 1S 3IN1 avec gyro BMI270
+  géré. Le pilote BMI270 existe bien ici (`drivers/accgyro/accgyro_spi_bmi270.c`), mais **ce dépôt
+  Betaflight utilise le système de cibles unifiées** (`src/main/target/` ne contient que des en-têtes
+  communs, aucun dossier de cible nommée) : la définition `BETAFPVG473` elle-même (fichier
+  `.config`/ressources) vit dans un dépôt séparé (`betaflight/unified-targets`), absent de ce
+  monorepo — **non trouvé ici**, à vérifier indépendamment si besoin.
 
 ### → AM32 / Bluejay (ESC — **deux mécanismes de télémétrie distincts, confirmés côté Betaflight**)
 Betaflight pilote les moteurs en DShot et peut recevoir en retour de la télémétrie ESC par **deux

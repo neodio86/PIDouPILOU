@@ -113,9 +113,14 @@ définition matérielle utilisé par le firmware pour compiler la cible GX10 :
 
 | Champ (code) | Valeur |
 |---|---|
-| `imu.imu_i2c_bus` | I2C_Bus_1, adresse `0x6A` |
+| `imu.imu_i2c_bus` | I2C_Bus_1 |
 | `imu.imu_invert_x` / `imu_invert_y` | Axes X et Y inversés en logiciel |
 | `haptic.haptic_pwm` | `true` — retour haptique piloté en PWM (TIM3) |
+
+**Correction (vérifiée dans le code, section 11.1) :** `0x6A` indiqué par `gx10.json` n'est **pas**
+une adresse de bus I2C — c'est la valeur du registre `WHO_AM_I` attendue par le pilote SC7U22
+(`sc7u22.cpp:109`, `if (who_am_i != 0x6A)`). Les adresses I2C réellement essayées par
+`board.cpp:71-80` sont `0x68`/`0x69` (ICM42607-C) puis `0x18`/`0x19` (SC7U22) — détail en 11.1.
 
 **Commentaire :** la présence d'un IMU (gyroscope/accéléromètre) confirme que la GX10 supporte le
 pilotage par inclinaison de la radio (fonction gyro EdgeTX), en plus des sticks classiques.
@@ -632,3 +637,126 @@ modèles, et émet la liaison ELRS reçue ensuite par la Matrix 1S.
 - `radio/src/hal/module_port.cpp`, `module_port.h`, `module_driver.h`
 - `radio/fw.json`
 - `radio/src/targets/gx15/CMakeLists.txt`, `radio/src/targets/tx15/CMakeLists.txt`, `radio/src/targets/tx16smk3/CMakeLists.txt` (comparaison des cibles partageant la carte `rm-h750`)
+
+---
+
+## 11. Compléments (document fourni le 19/12/2026 — adresses I2C exactes, module ELRS interne, backpack)
+
+> Document utilisateur « RadioMaster GX10 — Inventaire matériel et E/S (firmware EdgeTX) »,
+> daté du 12 déc. 2026, basé sur le commit `aeed03f` du dépôt EdgeTX officiel (11 déc. 2026) et sur
+> les dépôts `ExpressLRS/ExpressLRS-targets`, `ExpressLRS/ExpressLRS` et `ExpressLRS/Backpack`
+> (ces trois derniers hors de ce monorepo — ELRS n'y est présent qu'en tant que firmware, pas comme
+> dépôt de configuration des modules). Les tableaux ci-dessous ne reprennent que ce qui est
+> **nouveau ou plus précis** par rapport aux sections 4 à 10 ; le reste du document recoupe
+> exactement ce qui était déjà vérifié ci-dessus (broches ADC1, interrupteurs SA-SH, SW1-SW6, touches,
+> trims, DMA, bus I2C/SPI/USART — aucun écart constaté).
+
+### 11.1 Correction — adresses I2C réelles de l'IMU
+
+Vérifié directement dans `board.cpp:71-80`, `drivers/icm42607C.h:32`, `drivers/sc7u22.h:40` :
+
+| Puce | Adresses I2C essayées (dans l'ordre) | Particularité |
+|---|---|---|
+| TDK InvenSense ICM-42607-C | `0x68`, puis `0x69` | Gyroscope + accéléromètre seulement |
+| Silan SC7U22 | `0x18`, puis `0x19` | Registre `WHO_AM_I` attendu = `0x6A` ; **seule puce qui fournit la force G** (`imuHasGForce()`, `hal/imu.cpp:44`) |
+
+`gx10.json` indique `imu_i2c_address: 0x6A`, qui ne correspond à **aucune** des quatre adresses
+réellement essayées — c'est la détection dynamique (section 7.6) qui fait foi, pas ce champ JSON.
+Conséquence pratique : si le SC7U22 est monté, la fonction gyro de la radio dispose de la force G ;
+si c'est l'ICM42607-C, non — information absente des fiches produit et de la section 7.6 d'origine.
+
+### 11.2 Compléments de détail broches/bus (vérifiés par le document, non contredits)
+
+| Élément | Détail nouveau |
+|---|---|
+| Molette rotative | Voie A = PI7, voie B = PJ8 (interruptions EXTI7 et EXTI8, priorité 5), timer TIM17 |
+| Tactile GT911 | Interruption PE2 (EXTI2, **priorité 9**), reset PJ13, clavier virtuel activé (`SOFTWARE_KEYBOARD`) |
+| Rétroéclairage | PWM sur **PA10**, TIM1 canal 3 ; luminosité = `g_eeGeneral.backlightBright` / `blOffBright` |
+| Bande LED RGB (34 LED) | PA0, TIM2 canal 1 + DMA1 flux 0, rafraîchissement toutes les 50 ms. Détail du découpage : LED 0-5 = 6 boutons CFS (une chacun) ; LED 6-33 = zone « bling » de 28 LED, dont anneau gauche (`gimbal_left`, LED 0-9 de la zone, départ 100°, sens +1), anneau droit (`gimbal_right`, LED 10-19 de la zone, départ 80°, sens −1), et **8 LED restantes de la zone bling hors anneaux** (non décrites précédemment) |
+| Pilotage LED | Couleurs des inters de fonction (`cfsOnColor`/`cfsOffColor`), fonction spéciale « RGB leds », scripts Lua (`/SCRIPTS/RGBLED`, `lua_leds.inc`) |
+| LED d'état | PI8 (`led_red_gpio`), PWM (`STATUS_LED_PWM`, TIM7) ; états `statusLedReady`/`statusLedError`/`statusLedEmit`/`statusLedDim` |
+| Vibreur | PC7, TIM3 canal 2 ; réglages `hapticMode`, `hapticLength`, `hapticStrength` |
+| Audio | Données I2S sur SPI2, DMA1 flux 4 ; config codec sur I2C1 (I2C4 : SDA PD13, SCL PD12, 400 kHz) ; coupure ampli par fonction spéciale (« Désact. Ampli Audio », `audioMuteEnable`) |
+| Micro PDM | Horloge PD3 (CKOUT), 1,6 MHz (= PCLK2 / 75) ; données PE4 (DATIN3), front montant ; sortie 16 kHz PCM ; outil « Enregistreur micro » (`radio_mic_recorder.cpp`) |
+| Alimentation | Pile RTC mesurée par ADC3 (canal VBAT interne), alerte désactivable (`disableRtcWarning`) ; écran de reprise après coupure inattendue (`UNEXPECTED_SHUTDOWN`) |
+| Timers libres | TIM4, TIM6, TIM15, TIM16 — confirmés libres (aucun usage trouvé) |
+| Priorités d'interruption | Tactile 9 ; IMU (EXTI15_10) 6 ; molette et réception télémétrie (interruption logicielle EXTI 86, `ETH_WKUP_IRQ`) 5 ; écran (LTDC/DMA) 4 et 6 |
+
+### 11.3 Module ELRS interne — intérieur (dépôts ExpressLRS, hors monorepo)
+
+EdgeTX ne voit le module interne qu'à travers sa liaison série CRSF (USART6) — la section 6.7
+le notait déjà (« puce RF interne non trouvée littéralement dans le code »). Ce qui suit vient des
+dépôts `ExpressLRS-targets` (entrée `radiomaster/tx_dual/gx10`) et `ExpressLRS`, pas du dépôt EdgeTX :
+
+| Élément | Valeur |
+|---|---|
+| Nom module | « RadioMaster GX10 2.4/900 TX » (« RM GX10 DB » dans le script Lua) |
+| Processeur du module | ESP32, firmware `Unified_ESP32_LR1121_TX`, ExpressLRS ≥ 3.5.0 |
+| Puce radio | Semtech LR1121, reliée à l'ESP32 en SPI (MISO 33, MOSI 32, SCK 25, NSS 27, BUSY 36, DIO1 37, RST 15), avec convertisseur DC-DC et commutateur RF |
+| Liaison avec le STM32 | UART de l'ESP32 (RX 3, TX 1) = l'autre bout de l'USART6 du GX10 |
+| Puissance | 7 niveaux, 10 mW (index 0) à 1000 mW (index 6), 100 mW par défaut (index 3) ; calibration propre au GX10 |
+| Ventilateur | Commandé par l'ESP32 (broche 4 sur le GX10), seuil réglable dans le script Lua |
+| LED d'état du module | RGB, broche 22, ordre GRB |
+| Mise à jour | Par la radio (passerelle EdgeTX) ou par Wi-Fi |
+| Bande | Bi-bande mais **une seule bande active à la fois** — pas un module Gemini-X ; le choix se fait dans le script Lua ExpressLRS, pas dans le firmware EdgeTX |
+
+**Non trouvé dans ce monorepo** : ces fichiers (dépôts `ExpressLRS-targets`/`ExpressLRS`) ne font pas
+partie des 7 projets fusionnés ici — à vérifier indépendamment si une modification du module interne
+est un jour envisagée.
+
+### 11.4 Backpack du module (ESP-NOW, hors monorepo)
+
+Second processeur du module interne, communiquant sans fil en ESP-NOW avec le matériel FPV au sol
+(lunettes, récepteurs vidéo, traceurs d'antenne, chronomètres). Ne participe pas au pilotage et
+n'est pas vu par EdgeTX.
+
+| Élément | Détail |
+|---|---|
+| Puce | Famille ESP (ESP8285 ou ESP32-C3 selon le dépôt Backpack) — puce exacte du GX10 non précisée |
+| Commande | Par l'ESP32 du module : activation (broche 19), mode programmation (broche 23), liaison série de débogage (RX 18, TX 5, 460 800 bauds) |
+| Protocole | Messages MSP entre l'ESP32 et le backpack, puis ESP-NOW vers les appareils |
+| Fonctions | Changement de bande/canal vidéo, déclenchement DVR, suivi de tête, relais de télémétrie CRSF/MAVLink, appairage, Wi-Fi de maintenance |
+| Appareils pris en charge | HDZero, Skyzone, ImmersionRC RapidFire, SteadyView, Orqa, TBS Fusion, modules RX5808, traceur MFD Crossbow |
+| **Non compatible** | Lunettes ArtLynk de BetaFPV (VR04 HD, VR04 HD Pro) — absentes du Backpack officiel et des forks publics de BetaFPV |
+| Lien avec EdgeTX | Uniquement pour le suivi de tête : angles reçus en trame de voies CRSF, lus comme entrées d'écolage si le mode écolage du modèle est CRSF (`telemetry/crossfire.cpp`, `TRAINER_MODE_CRSF`) — **seul point où le backpack touche réellement EdgeTX** |
+
+### 11.5 Baie de module externe (Nano) — matrice de compatibilité
+
+Complète la section 7.7 (liste des protocoles compilés) avec la compatibilité **spécifique au
+format Nano** de la baie externe du GX10 (`isExternalModuleAvailable()`, `gui/gui_common.cpp`) :
+
+| Type de module | Disponible en baie Nano du GX10 ? |
+|---|---|
+| CRSF (ExpressLRS, TBS Crossfire/Tracer) | Oui |
+| Multiprotocole (MPM) | Oui |
+| ImmersionRC Ghost | Oui |
+| FlySky AFHDS3 | Oui |
+| PPM, SBUS, Lemon DSMP | Oui |
+| FrSky R9M Lite (PXX1) | Oui |
+| FrSky R9M Lite ACCESS / R9M Lite Pro / XJT Lite ACCESS (PXX2) | Oui, si l'USART2 full-duplex est détecté |
+| FrSky XJT, R9M (standard), DSM2 | **Non** — modules au format JR standard, pas Nano |
+| FrSky ISRM (PXX2) | **Non** — n'existe pas en module externe |
+| FlySky AFHDS2A | **Non** — protocole réservé au module interne de la NV14 |
+
+### 11.6 Module interne ELRS — réglages et alimentation (complète la section 6.7)
+
+| Élément | Détail |
+|---|---|
+| Réglage enregistré | Type `g_eeGeneral.internalModule`, débit `g_eeGeneral.internalModuleBaudrate` |
+| Débits proposés | 115 200 / 400 000 / 921 600 / 1 870 000 / 3 750 000 / 5 250 000 bauds ; défaut 1,87 Mbaud (index 3) |
+| Mode programmation | PH9 (`INTMODULE_BOOTCMD_GPIO`), à 0 par défaut ; activé par `_internal_module_set_bootcmd()` pour flasher le module |
+| Mise à jour | Passerelle série USB → module (`ENABLE_SERIAL_PASSTHROUGH`), ou flashage depuis la carte SD |
+
+---
+
+## 12. Sources du document complémentaire (section 11)
+
+- Dépôt EdgeTX officiel, branche `main`, commit `aeed03f` (11 déc. 2026) — recoupé avec le code déjà
+  cité aux sections 4 à 10 (même dépôt, version intégrée dans ce monorepo)
+- `radio/src/boards/rm-h750/board.cpp`, `radio/src/drivers/icm42607C.h`, `radio/src/drivers/sc7u22.h`,
+  `radio/src/drivers/sc7u22.cpp`, `radio/src/hal/imu.cpp` — vérifiés directement dans ce monorepo
+  pour la correction de la section 11.1
+- Dépôt `ExpressLRS/ExpressLRS-targets` (entrée `radiomaster/tx_dual/gx10`, câblage
+  `TX/Radiomaster TX15.json`) — hors monorepo
+- Dépôts `ExpressLRS/ExpressLRS` et `ExpressLRS/Backpack` — hors monorepo
+- [Fiche produit RadioMaster](https://radiomasterrc.com/products/gx10-radio-controller) (puissance LR1121, non trouvée dans le code)

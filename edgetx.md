@@ -390,7 +390,12 @@ constitue le menu de réglages ELRS que le pilote voit sur l'écran de la radio.
    avec 6 octets de commande CRSF (aucun n'est nommé en constante côté EdgeTX, ce sont des
    littéraux hexadécimaux dans le script Lua) :
    - `0x28` — ping/découverte des appareils du bus (le même `PING_DEVICES_ID` que ci-dessus).
-   - `0x29` — réponse "device info" (nom + version du module interrogé).
+   - `0x29` — réponse "device info" (nom + version du module interrogé). **Effet de bord vérifié**
+     (`telemetry/crossfire.cpp:404-418`) : si le nom contient "ELRS" et que la version déclarée est
+     **antérieure à 4.0** (`CRSF_ELRS_MIN_VER(module, 4, 0)` faux), EdgeTX **force**
+     `md->crsf.crsfArmingMode = ARMING_MODE_CH5` — l'armement par interrupteur dédié exige donc un
+     firmware ELRS **4.x** sur le module ; avec un module en 3.x, l'armement repasse automatiquement
+     sur le canal 5 même si un autre mode avait été choisi.
    - `0x2B` — "parameter settings entry" : le module/récepteur décrit un champ de son menu (nom,
      type, min/max, unité...) — c'est ce qui permet au menu Lua d'être **entièrement dynamique** :
      aucune entrée (Packet Rate, Power...) n'est écrite en dur dans le script, tout est découvert au

@@ -80,3 +80,12 @@ physiquement différents qui cohabitent dans le même dépôt :
   vol est présent) ou directement sur les broches du récepteur ELRS (`devServoOutput.cpp`, si le
   récepteur est utilisé seul). Le choix du bon chemin pour chaque accessoire (gimbal/LED/module) doit
   se décider au niveau du câblage physique, pas seulement du logiciel.
+
+## 5. Checklist pratique GX10 + Matrix 1S 3IN1 (document fourni, 19/12/2026)
+
+| Point | Détail | Vérifié dans ce monorepo ? |
+|---|---|---|
+| Version ELRS module ↔ récepteur | Doit être la même version majeure (3.x ↔ 3.x ou 4.x ↔ 4.x) ; le récepteur de la Matrix est livré en 3.4.3 (mise à jour par Wi-Fi ou passerelle Betaflight) | Version livrée (3.4.3) = donnée du document fourni, non vérifiable dans ce monorepo (firmware de récepteur, pas de dépôt) |
+| Bande RF | Module bi-bande du GX10 réglé sur 2,4 GHz ; le récepteur de la Matrix ne fonctionne qu'en 2,4 GHz | Cohérent avec `GX10-PRESENTATION.md` section 11.3 (bi-bande, une seule bande active à la fois) |
+| Armement par interrupteur dédié | Exige ELRS **4.x** sur le module — sinon EdgeTX force l'armement sur CH5 | **Vérifié** (`telemetry/crossfire.cpp:404-418`, voir `edgetx.md` section 4.1) : avec le module interne du GX10 en ELRS 3.x, l'armement bascule automatiquement sur CH5 |
+| Ratio de télémétrie | Réglable dans le script Lua ExpressLRS (`elrs.lua`, menu dynamique, voir section 1 ci-dessus) | Mécanisme de réglage confirmé (menu Lua générique) ; valeur à choisir selon le besoin, non prescrite par le code |
