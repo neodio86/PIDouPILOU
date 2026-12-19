@@ -91,10 +91,8 @@ Flight Controller 3IN1 HD")** :
 
 Point résolu : la question "quel firmware tourne réellement dessus" a sa réponse officielle
 ci-dessus (Bluejay, pas AM32 ni propriétaire). Ce FC sera reflashé avec les versions du monorepo,
-conformément au but du projet (voir l'en-tête de ce document) — reste ouvert lequel des deux
-firmwares ESC suivis dans le monorepo (Bluejay ou AM32) sera effectivement utilisé (cf. liste
-« à vérifier » en fin de document), ce qui détermine le format de télémétrie ESC disponible (EDT
-bidirectionnel pour Bluejay, série KISS pour AM32).
+conformément au but du projet (voir l'en-tête de ce document) — détail du choix Bluejay/AM32
+restant ouvert dans la liste « à vérifier » en fin de document.
 
 ## 4. Moteurs
 
@@ -197,8 +195,7 @@ de chaque rapprochement.
   cadres ci-dessus, qui sont à 14 mm) — l'un des « Canopy II for O4 Air Unit » restants peut
   convenir, mais là encore sans certitude à partir du seul nom de l'article.
 
-### Meteor75 Pro P1 Brushless Whoop Quadcopter — 1 (quad complet RTF, pas un cadre nu, configuré en
-version « P1 » / ArtLynk — cf. section 6)
+### Meteor75 Pro P1 Brushless Whoop Quadcopter — 1 (quad complet RTF, configuré en P1/ArtLynk, cf. section 6)
 
 Traité ici comme un 4ᵉ cadre pour la cohérence du regroupement vis/hélices, même s'il est acheté
 assemblé (FC Matrix 1S 3IN1 déjà intégré, cf. section 3) plutôt que comme pièce détachée.
@@ -258,19 +255,18 @@ explicitement : le Meteor75 Pro P1 « n'inclut pas d'Air Unit DJI O4 — le VTX 
 P1 HD VTX ».
 
 - **Système analogique générique** : 5.8G VTX Antenna Packet — matériel 5.8GHz analogique classique.
-- Specs mécaniques du Meteor75 Pro P1 (wheelbase, poids, moteurs, pack de vis/hélice assortis) :
-  regroupées en section 5 avec les 3 cadres Pavo, pour cohérence du classement par cadre.
 - **Écosystème ArtLynk / P1 (propriétaire BETAFPV, non documenté dans ce monorepo)** : P1 Air Unit
-  HD VTX, Meteor75 Pro P1 (FC Matrix 1S 3IN1 intégré), VR04 HD Pro FPV Goggles. Protocole vidéo
-  propriétaire distinct de CRSF/ELRS et du menu VTX générique documenté dans `edgetx.md` section 4.4
-  et `FICHES-FORKS/02-ELRS.md` (le « VTX Administrator » du menu Lua ELRS pilote un VTX analogique
-  en CRSF, sans rapport avec ArtLynk). La radiocommande (canaux/switches) du Meteor75 Pro P1 passe
-  par ELRS 2.4GHz, mais le flux vidéo ArtLynk ne transite par aucun code de ce dépôt.
+  HD VTX, Meteor75 Pro P1 (FC Matrix 1S 3IN1 intégré, specs mécaniques regroupées en section 5 avec
+  les 3 cadres Pavo), VR04 HD Pro FPV Goggles. Protocole vidéo propriétaire distinct de CRSF/ELRS et
+  du menu VTX générique documenté dans `edgetx.md` section 4.4 et `FICHES-FORKS/02-ELRS.md` (le
+  « VTX Administrator » du menu Lua ELRS pilote un VTX analogique en CRSF, sans rapport avec
+  ArtLynk). La radiocommande (canaux/switches) du Meteor75 Pro P1 passe par ELRS 2.4GHz, mais le
+  flux vidéo ArtLynk ne transite par aucun code de ce dépôt.
 - **Cadres/canopies « O4 Air Unit » (section 5)** : ce nommage désigne un **format mécanique**
   (dimensions/fixation standardisées par DJI pour son Air Unit O4), pas nécessairement le protocole
   DJI O4 lui-même — ces mêmes supports accueillent aussi bien un véritable DJI O4 Air Unit qu'un P1
   Air Unit BETAFPV (même gabarit). **Non vérifié ici** : lequel des deux modules (DJI O4 réel ou P1
-  BETAFPV séparé en section 6) est destiné à être monté dans le Pavo Femto / Pavo20 Pro II.
+  BETAFPV séparé ci-dessus) est destiné à être monté dans le Pavo Femto / Pavo20 Pro II.
 
 ## 7. Alimentation
 
