@@ -53,13 +53,28 @@ Flight Controller 3IN1 HD")** :
 - ESC : **Bluejay** `A_X_5_96KHz_V0.19.2` — confirme que c'est bien Bluejay (pas AM32, pas un
   firmware propriétaire), mais une version plus ancienne que celle pinnée dans le monorepo
   (`bluejay/` = v0.21.1-RC1, cf. `05-BLUEJAY.md`).
-- RX (module ELRS embarqué) : `ELRS 2.4G V3.5.3` — une **troisième version ELRS** distincte de
-  celle du module interne GX10 MAX (3.6.3, cf. section 2) et de celles pinnées dans le monorepo
-  (`elrs/` = 4.2.0-RC1 sur `test`, 4.1.0 sur `dev`). Trois versions ELRS différentes coexistent
-  donc dans l'écosystème matériel/logiciel réel.
+- RX (module ELRS embarqué) : **version non départagée entre deux pages officielles BETAFPV** —
+  `ELRS 2.4G V3.5.3` sur la fiche firmware (support.betafpv.com), `V3.4.3` sur la fiche produit
+  officielle (betafpv.com/products/matrix-1s-brushless-flight-controller-hd). Dans les deux cas,
+  distincte de celle du module interne GX10 MAX (3.6.3, cf. section 2) et de celles pinnées dans
+  le monorepo (`elrs/` = 4.2.0-RC1 sur `test`, 4.1.0 sur `dev`) — au moins 3, possiblement 4,
+  versions ELRS différentes coexistent dans l'écosystème matériel/logiciel réel.
 - MCU STM32G473CEU6 (168MHz), gyro BMI270 (confirmé : le modèle 3IN1 est passé au BMI270 en
-  série à partir du 5 janvier 2026, ce qui correspond à la variante achetée), ESC 12A continu /
-  18A crête.
+  série à partir du 5 janvier 2026, ce qui correspond à la variante achetée — fiche produit
+  officielle note aussi une variante ICM42688P, désormais en rupture de stock, recommandée par les
+  développeurs Betaflight d'après la même fiche, sans donner de raison technique).
+- ESC 12A continu / 18A crête, supporte DSHOT300 et DSHOT600, filtrage RPM, PWM 24/48/96kHz.
+- BEC : 5V/3A (annoncé tenir au-dessus de 3A jusqu'à 2,85V en entrée).
+- Mémoire blackbox embarquée : 16 Mo.
+- Trou de fixation du PCB FC : 25,5 × 25,5mm (cohérent avec le « Trou de fixation FC » des cadres
+  Pavo Femto/Pico II, section 5, qui utilisent la même cote).
+- Poids : 3,8g sans connecteur batterie, 4,8g avec.
+- Connecteurs : USB SH1.0-4Pin, port VTX HD numérique SH1.0-6Pin (**propre à la version 3IN1** —
+  absent du 4IN1, qui a à la place un OSD analogique AT7456E et des pastilles pour VTX analogique
+  externe). Confirme que le port HD de ce FC est bien celui utilisé pour le P1 Air Unit (section 6).
+- Visserie fournie : 4 vis autotaraudeuses M1,2×4, 4 vis autotaraudeuses M1,4×5, 4 billes
+  antichoc — distinctes des packs de vis achetés séparément en section 5 (pour les cadres, pas
+  pour ce FC).
 
 Point résolu : la question "quel firmware tourne réellement dessus" a sa réponse officielle
 ci-dessus (Bluejay, pas AM32 ni propriétaire). Reste ouvert : si on reflashe avec les versions
@@ -294,6 +309,9 @@ Betaflight). Le dissipateur alu est probablement destiné au Matrix FC/ESC ou à
   recommandées par BETAFPV mais absentes de la commande (section 5) — à acheter séparément avant
   le premier vol de ces deux cadres.
 - Pack de vis dédié au Pavo Pico II : absent de la commande (section 5).
+- Version exacte de l'ELRS embarqué sur le Matrix 1S 3IN1 : V3.5.3 (support.betafpv.com) ou V3.4.3
+  (fiche produit officielle betafpv.com) — deux pages officielles du même fabricant se contredisent,
+  non tranché ici (section 3).
 - Attribution exacte des 3 canopies « Canopy II for O4 Air Unit » et de la « Canopy for O4 Air
   Unit » (Green) à un cadre précis — seul le rapprochement par génération de bracket (I vs II) a pu
   être fait, pas une correspondance certaine par cadre individuel.
