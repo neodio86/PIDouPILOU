@@ -92,6 +92,13 @@ convention). **1S uniquement** (3,7-4,2V). Perçage : 3×M1,4/⌀6,6mm + 2×M2 s
 propres moteurs (1102/22000KV, section 5). **Non vérifié** : 5ᵉ build 1S non documenté, ou
 remplacement moteur sur un cadre existant (tension à revoir alors).
 
+**Destination probable (estimation, pas une mesure — `PHYSIQUE-DRONES.md` Partie XII, section
+34)** : Pavo Pico II (45mm) volerait en 1S avec ces moteurs, mollement (T/W≈2,4 estimé) ; Pavo
+Femto (40mm) **non viable en 1S** à cette masse (T/W≈1,6 estimé, insuffisant) ; Pavo20 Pro II hors
+sujet (conçu 3S/4S, moteurs 1104 7200KV). Protocole de mesure pour remplacer cette estimation :
+peser chaque montage, blackbox stationnaire (courant/tension/RPM DShot bidirectionnel), en déduire
+le vrai T/W (`PHYSIQUE-DRONES.md` section 34).
+
 ## 5. Cadres, visserie et hélices (regroupés par cadre, vérifié betafpv.com/oscarliang.com)
 
 ### Hélices — hiérarchie : diamètre d'arbre → diamètre/compatibilité cadre → pales/pas
@@ -231,9 +238,11 @@ deux références confirmées). **Non vérifié** : rechange/test ou destinées 
 | VR04 HD FPV Goggles | VR04 HD Pro | 1 |
 
 **Correction (officiel, betafpv.com/support.betafpv.com)** : « P1 » ≠ DJI O4. Système propriétaire
-BETAFPV **ArtLynk** (« P1 Air Unit HD VTX »), 1080p@60fps, ~60ms latence, 200mW, ~400m-5km selon
-modèle, compatible uniquement VR04 HD Pro. Citation BETAFPV : le Meteor75 Pro P1 « n'inclut pas
-d'Air Unit DJI O4 — le VTX inclus est le BetaFPV P1 HD VTX ».
+BETAFPV **ArtLynk** (« P1 Air Unit HD VTX »), 1080p@60fps, ~60ms latence, 200mW FCC/**25mW CE**
+(réglementation, `PHYSIQUE-DRONES.md` section 32), ~400m-5km selon modèle, 5V, **5,1-5,9GHz**,
+compatible uniquement VR04 HD Pro. Poids **6,5g caméra comprise (+0,44g antenne)**. Citation
+BETAFPV : le Meteor75 Pro P1 « n'inclut pas d'Air Unit DJI O4 — le VTX inclus est le BetaFPV P1 HD
+VTX ».
 
 - **Analogique générique** : 5.8G VTX Antenna Packet.
 - **ArtLynk/P1** (propriétaire, non documenté dans ce monorepo) : P1 Air Unit HD VTX, Meteor75 Pro
@@ -253,7 +262,10 @@ d'Air Unit DJI O4 — le VTX inclus est le BetaFPV P1 HD VTX ».
 | BetaFPV Lava II 680mAh 1S 95C HV | lot de 4 | 2 lots (8 cellules) |
 | Lishen INR18650-30E 3000mAh – 6A | — | 12 |
 
-Lava II 1S : whoops. 18650 : probablement pack radio/goggles (GX10, VR04), pas les whoops.
+Lava II 1S : whoops. Specs : LiHV 4,35V max, stockage 3,85V, 2,58Wh, **16,2g, 80×15×6,5mm**, BT2.0.
+18650 : probablement pack radio/goggles (GX10, VR04), pas les whoops — GX10 : 2 éléments en série,
+7,2V nominal, ≈21,6Wh (seuils EdgeTX par défaut : alerte 7,4V, indicateur 7,0-8,6V,
+`radio/edgetx/radio/src/boards/rm-h750/board.h`).
 
 ## 8. Capteurs
 
@@ -263,6 +275,11 @@ Lava II 1S : whoops. 18650 : probablement pack radio/goggles (GX10, VR04), pas l
 
 Pour GPS Rescue + geofence (`03-BETAFLIGHT.md` section 4.6, exige `minSats`/
 `allowArmingWithoutFix`). Compatibilité exacte (protocole GPS, port série) **non vérifiée ici**.
+M10 Mini **sans boussole** — champ parasite d'un whoop 75-80mm (24-560µT selon régime) dépasse
+largement le champ terrestre utile (~21µT horizontaux à Vienne) : boussole peu utile sur ce
+gabarit (`PHYSIQUE-DRONES.md` section 30). Bus I2C1 (SCL PA15, SDA PB7) déclaré sur la Matrix 1S
+pour magnétomètre/baromètre — accès broches et compilation option boussole **non vérifiés**.
+Aucun télémètre ToF/ultrason dans la commande (section 29).
 
 ## 9. Accessoires mécaniques, éclairage, connectique
 
@@ -295,4 +312,10 @@ Matrix FC/ESC ou module VTX.
 - Limite tip speed Gemfan — non publiée, pas de marge de sécurité calculable.
 - Destination réelle des 5 RCinpower 1003 : perçage compatible Femto/Pico II seulement, pas
   Pavo20 Pro II confirmé ; 1S alors que 3/4 cadres sont 2S/3S/4S — build 1S distinct ou
-  reconfiguration d'un cadre existant à clarifier.
+  reconfiguration d'un cadre existant à clarifier. **Estimation disponible** (non mesurée,
+  `PHYSIQUE-DRONES.md` section 34) : Pico II volerait mollement, Femto non viable en 1S.
+- Accès broches I2C1 et compilation option boussole sur la Matrix 1S — déclaré dans le code,
+  non vérifié en pratique (section 8).
+- Pas du Gemfan 1811-3 : 1,8" (fiche officielle BETAFPV/Gemfan) vs 1,1" (convention de nommage
+  d'une source tierce, elle-même non confirmée) — écart non résolu, valeur officielle retenue
+  (`PHYSIQUE-DRONES.md` reste à vérifier).
