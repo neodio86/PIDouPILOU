@@ -8,6 +8,12 @@ poussée de X% », « design révolutionnaire », etc.). Les chiffres d'illustra
 matériel déjà recensé dans `INVENTAIRE-MATERIEL.md`, et les protocoles cités (CRSF, ELRS, DShot)
 sont ceux déjà documentés dans `edgetx.md` et `FICHES-FORKS/`.
 
+**Convention de calcul** : quand une source donne plusieurs valeurs différentes pour une même
+caractéristique (ex. résistance interne), ou qu'une plage de valeurs est possible, tout calcul de
+cette fiche utilise systématiquement la **valeur la plus pénalisante pour la marge de sécurité**
+(résistance la plus élevée, rendement le plus faible, courant maximal le plus bas, etc.), jamais la
+plus favorable — par prudence, pas parce que c'est la valeur jugée la plus probable.
+
 ---
 
 # Partie I — Mécanique et aérodynamique
@@ -134,7 +140,8 @@ Deux grandes familles de pertes limitent le rendement réel d'un moteur brushles
 
 - **Pertes cuivre (Joule)** : P_cuivre = I² × R_interne — croissent avec le carré du courant,
   dominantes à fort courant (forte charge/poussée). C'est la perte directement mesurable par la
-  résistance interne du moteur (cf. section 11, 68mΩ pour le RCinpower 1003).
+  résistance interne du moteur (cf. section 22, deux valeurs trouvées pour le RCinpower 1003 —
+  68mΩ et 162mΩ selon la source ; **162mΩ retenu pour tout calcul**, par la convention ci-dessus).
 - **Pertes fer (hystérésis + courants de Foucault dans le stator)** : croissent avec la fréquence
   électrique (donc avec le RPM, cf. section 4) et sont en partie responsables de l'échauffement du
   stator même à vide ou à faible charge.
@@ -194,9 +201,13 @@ doit pouvoir fournir le courant correspondant sans dépasser ses limites :
 - **ESC** : courant continu/crête maximal annoncé par le fabricant — dépassé, risque de
   destruction du MOSFET (claquage ou emballement thermique, section 10) ou déclenchement d'une
   protection logicielle.
-- **Batterie** : capacité en Ah × taux de décharge en C = courant maximal théorique
-  (ex. une batterie 450mAh annoncée à 75C peut fournir jusqu'à 0,45A × 75 ≈ 33,75A en continu,
-  en théorie — la réalité est souvent inférieure selon la qualité des cellules).
+- **Batterie** : capacité en Ah × taux de décharge en C annoncé par le fabricant = courant maximal
+  théorique le plus optimiste (ex. une batterie 450mAh annoncée à 75C donnerait jusqu'à
+  0,45A × 75 ≈ 33,75A en continu). Par la convention de calcul ci-dessus, ce chiffre annoncé ne doit
+  **jamais** être pris comme base de dimensionnement : le C réel mesuré est systématiquement
+  inférieur au C annoncé (écart non quantifié ici faute de mesure indépendante disponible) — pour
+  tout calcul de marge, retenir un courant disponible **inférieur** à ce maximum théorique plutôt
+  que de s'en approcher.
 - **Chute de tension en charge** : toute batterie a une résistance interne ; plus le courant tiré
   est élevé, plus la tension réelle sous charge chute en dessous de la tension nominale, ce qui
   réduit d'autant la puissance et le RPM réellement disponibles (cf. section 5) — directement
@@ -343,10 +354,10 @@ des chiffres mesurés plutôt qu'à des formules seules.
 
 Specs confirmées par cette fiche (corrige/précise `INVENTAIRE-MATERIEL.md` section 4) :
 configuration 9N12P (section 4), stator ⌀10×3mm, axe 1,5mm, dimension moteur ⌀13,5×9,2mm, poids
-3,45g (câble 5cm), **résistance interne 68mΩ** (confirme la valeur de pyrodrone.com citée
-précédemment ; contredit la valeur de 162mΩ trouvée sur une autre page getfpv.com du même moteur —
-écart non résolu entre deux pages du même revendeur, à ne pas trancher par approximation), 1S
-uniquement, courant à vide 1,3A @5V. **Point corrigé** : « Max Continuous Power(W) 3S : 54 » et
+3,45g (câble 5cm), résistance interne **68mΩ sur cette datasheet et sur pyrodrone.com, mais
+162mΩ sur une autre page getfpv.com du même moteur** — écart non résolu entre deux sources ; par la
+convention de calcul ci-dessus, **162mΩ (la valeur la plus pénalisante) est retenue pour tout calcul
+de chute de tension/RPM réel** dans cette fiche. 1S uniquement, courant à vide 1,3A @5V. **Point corrigé** : « Max Continuous Power(W) 3S : 54 » et
 « Max Current(3S) : 14,6A » ne désignent pas une batterie 3S — ce « 3S » est une durée, **3
 secondes** (abréviation cohérente avec la colonne « Temperature (in full throttle load 3's) » de la
 même fiche, qui utilise explicitement cette notation pour une charge de 3 secondes). Ce sont donc
@@ -408,8 +419,11 @@ régime, poussée, rendement, puissance d'entrée) :
 
 ## Ce qui reste à vérifier (honnête, non comblé par approximation)
 
-- Écart non résolu entre deux valeurs de résistance interne du RCinpower 1003 selon la source
-  (68mΩ sur la datasheet constructeur et sur pyrodrone.com, 162mΩ sur une autre page getfpv.com).
+- Écart non résolu (laquelle des deux est la vraie valeur du moteur) entre deux valeurs de
+  résistance interne du RCinpower 1003 selon la source (68mΩ sur la datasheet constructeur et sur
+  pyrodrone.com, 162mΩ sur une autre page getfpv.com) — 162mΩ est retenu par prudence pour les
+  calculs de cette fiche (convention en tête de document), ce qui n'est pas une résolution de
+  l'écart lui-même.
 - Valeur de résistance interne du moteur « Freestyle » 1102-21000KV et des LAVA 1102/1104 (stock
   Pavo) — non trouvée dans les documents consultés ici.
 - Si les 2 trous M2 du RCinpower 1003 peuvent mécaniquement s'aligner avec 2 des 4 trous du patron
