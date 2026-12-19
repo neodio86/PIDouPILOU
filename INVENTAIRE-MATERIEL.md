@@ -4,6 +4,11 @@
 > distinctes et classé par type de pièce plutôt que par commande d'origine. Pas de prix ici —
 > uniquement quantités et rôle. Comme pour `FICHES-FORKS/`, cette fiche décrit du matériel, pas du
 > code : les croisements avec le code déjà vérifié dans ce dépôt sont signalés quand ils existent.
+>
+> **But du projet** : unifier tout le matériel du parc (radios, récepteurs, FC/ESC) sur les
+> versions de firmware suivies dans ce monorepo, plutôt que de garder les firmwares d'origine des
+> fabricants — déjà acté pour l'ELRS (tous les modules reflashés en 4.2, section 3) et visé de la
+> même façon pour Betaflight/ESC (section 3).
 
 ## 1. Radios (émetteurs, TX)
 
@@ -305,9 +310,14 @@ Betaflight). Le dissipateur alu est probablement destiné au Matrix FC/ESC ou à
 - Lequel des deux Air Units (DJI O4 réel, ou P1 BETAFPV/ArtLynk acheté séparément en section 6) est
   destiné aux cadres « O4 Air Unit » (Pavo Femto / Pavo20 Pro II) — le format mécanique accepte les
   deux, mais le choix réel n'est pas précisé dans la commande.
-- Si on reflashe le Matrix 1S 3IN1 avec les versions Betaflight/Bluejay du monorepo (plus récentes)
-  ou si on conserve le firmware d'origine BETAFPV (section 3) — et donc quel format de télémétrie ESC
-  (EDT bidirectionnel Bluejay, ou KISS série en cas de passage à AM32) sera réellement disponible.
+- **Confirmé : le but du projet est d'unifier tout le matériel sur les versions suivies dans ce
+  monorepo** (comme pour l'ELRS 4.2 ci-dessus), pas de garder les firmwares d'origine des
+  fabricants — le Matrix 1S 3IN1 sera donc reflashé en Betaflight (monorepo `betaflight/` =
+  2026.12.2) plutôt que de garder `Betaflight_4.5.1_BETAFPVG473`. Reste ouvert : lequel des deux
+  firmwares ESC suivis dans le monorepo (Bluejay ou AM32, cf. recommandation en section
+  "conseils" — AM32 préféré pour la télémétrie KISS tension/courant) sera effectivement utilisé, ce
+  qui détermine le format de télémétrie ESC disponible (EDT bidirectionnel pour Bluejay, série KISS
+  pour AM32).
 - Hélice exacte « Gemfan 1611 » (Pavo Femto) et « Gemfan 2218 » (Pavo20 Pro II) : officiellement
   recommandées par BETAFPV mais absentes de la commande (section 5) — à acheter séparément avant
   le premier vol de ces deux cadres.
