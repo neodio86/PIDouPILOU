@@ -38,25 +38,59 @@ aucune trace dans le code actuel. Mode bidirectionnel (« 3D ») avec commandes 
 (`CMD_BIDIR_ON`/`CMD_BIDIR_OFF`). PWM de commutation sélectionnable 24/48/96 kHz. Mode « turtle »
 (retournement) et réglage de force de freinage.
 
+**Commutation 6 états sans capteur** (`Modules/Commutation.asm`, 186 lignes, lu en entier) : chaque
+transition (`comm1_comm2` à `comm6_comm1`) a une variante `_rev` pour le mode bidirectionnel (sens
+inversé). Chaque transition coupe un FET de commutation, en active un autre, réapplique le PWM sur la
+nouvelle phase, puis bascule le comparateur sur la phase à surveiller — tout sous interruptions
+désactivées (`clr IE_EA` / `setb IE_EA`) pour éviter une commutation parasite.
+
+**Séquence de démarrage** (`Bluejay.asm:594-1097`, lu en entier) : armement (consigne nulle pendant
+~300 ticks de `Rcp_Stop_Cnt`, soit **~300 ms vérifié** dans `arming_wait`), puis `motor_start` avec
+limite de puissance initiale = `Pgm_Startup_Power_Max`, boost de puissance minimal
+(`Pgm_Startup_Power_Min`) appliqué dans l'ISR Timer1 tant que le moteur n'a pas démarré, boost
+supplémentaire proportionnel au compteur de calages (`Startup_Stall_Cnt × 40`). Après 3 calages
+consécutifs, retour à l'état armé (`exit_run_mode_is_stall` → `arming_begin`) plutôt que nouvelle
+tentative immédiate.
+
 ## 3. Télémétrie ESC — uniquement DShot bidirectionnel, pas de canal série séparé
 
 Pas d'UART exploité pour la télémétrie (MCU EFM8 8051) — **un seul mécanisme**, bit-bang sur le même
 fil RC/DShot (`RTX_PIN`, défini par layout) :
 - Fin de décodage DShot (routine Timer1) : si signal inversé (bidirectionnel) et télémétrie en
-  attente, le pin bascule en sortie push-pull (`Isrs.asm` ~472-488), Timer0 génère le signal bit par
-  bit puis remet le pin en entrée open-drain.
-- Construction du paquet (`dshot_tlm_create_packet`, `DShot.asm:231-348`) : calcul de l'e-period à
-  partir du compteur de commutation, encodage 12 bits « eeem mmmmmmmm », checksum XOR inversé 4 bits,
-  encodage GCR du mot 16 bits.
-- **eRPM** par défaut, **Extended DShot Telemetry (EDT)** en alternance cyclique (ordonnanceur à 8
-  étapes de 128 ms) : trame « demag metric », trame « status » (flags démag/désync/stall), trames
-  debug1/debug2 (**stubs figés, non fonctionnels, valeurs codées en dur**), trame **température**
-  (lue sur l'ADC interne), trame enable/disable EDT.
+  attente, le pin bascule en sortie push-pull (`Isrs.asm:475-490`), Timer0 génère le signal bit par
+  bit (`t0_int`, `Isrs.asm:41-82`) puis remet le pin en entrée open-drain.
+- Construction du paquet (`dshot_tlm_create_packet`, `DShot.asm:231-348`, lu en entier) : calcul de
+  l'e-period à partir du compteur de commutation, encodage 12 bits « eeem mmmmmmmm », checksum XOR
+  inversé 4 bits, encodage GCR du mot 16 bits. **Détail d'implémentation vérifié** : la routine est
+  découpée en 6 étapes avec retour anticipé possible à chaque étape
+  (`Early_Return_Packet_Stage 0` à `5`) — pensé pour limiter le temps passé d'un coup dans cette
+  routine et réduire l'interférence avec la commutation, plutôt qu'exécutée d'un seul bloc.
+- **eRPM** par défaut, **Extended DShot Telemetry (EDT)** en alternance cyclique. **Cadencement
+  mesuré sur le code réel** (`Modules/Scheduler.asm`, lu en entier) : le Timer2 positionne
+  `Flag_16ms_Elapsed` toutes les 16 ms une fois armé à 48 MHz (32 ms avant armement/à 24 MHz,
+  commentaire `t2_int`, `Isrs.asm:504-510`) ; un pas de l'ordonnanceur ne s'exécute que tous les 8
+  passages (`SCHEDULER_COUNTER_DIVIDER_POW2 EQU 3`), soit **128 ms par pas, cycle complet de 8 pas =
+  1024 ms** — et non 32/256 ms comme une version antérieure du firmware le faisait (voir section 6).
+  Contenu précis des trames EDT (identifiants bas-niveau vérifiés dans le code) :
+  - pas pairs (0/2/4/6) : trame « demag metric » (ID `0x0C`) si EDT active ;
+  - pas 1 : trame « status » (ID `0x0E`) — démagnétisation max sur 0-15 (`(max-120)/9` plafonné) +
+    drapeaux demag/desync/stall, remis à zéro après lecture ;
+  - pas 3 : trame « debug1 » (ID `0x08`, valeur fixe `0x88`) — **stub non fonctionnel, confirmé** ;
+  - pas 5 : trame « debug2 » (ID `0x0A`, valeur fixe `0xAA`) — **stub non fonctionnel, confirmé** ;
+  - pas 7 : trame « température » (ID `0x02`), lue sur l'ADC interne, formule différente selon 1S ou
+    2S+ (`Pgm_Power_Rating`, obligatoirement 1S sur BB51).
+  - **Correction vérifiée** : chaque pas impair relance une conversion ADC (`Restart_Adc`), pas
+    seulement le pas 7.
 - **Confirmé absent** (recherche exhaustive, aucune occurrence) : **tension et courant ne sont jamais
   transmis** par Bluejay — contrairement à AM32 qui envoie les deux.
 - Particularité de sécurité : un « safety arm » peut bloquer le démarrage moteur tant que la
-  télémétrie étendue n'est pas confirmée active (`Pgm_Safety_Arm`, `Bluejay.asm:693-702`) — absent de
-  BLHeli_S d'origine.
+  télémétrie étendue n'est pas confirmée active (`Pgm_Safety_Arm`, `Bluejay.asm:693-702`,
+  `Settings/BluejaySettings.asm:50` — **désactivé par défaut**, bit 0 = exiger l'EDT pour armer) —
+  absent de BLHeli_S d'origine.
+- **Persistance de l'EDT en mode turtle (vérifié)** : `exit_run_mode` désactive l'EDT
+  (`clr Flag_Ext_Tele`) à chaque arrêt du moteur, **sauf** si `Flag_User_Reverse_Requested` est actif
+  (posé par les commandes DShot 20/21) — c'est ce qui permet au retournement (« turtle mode ») de
+  garder la télémétrie étendue active pendant le flip, au lieu de la couper comme un arrêt normal.
 
 ## 4. Points de croisement avec le reste du monorepo (confirmés)
 
@@ -88,50 +122,58 @@ dépôt. Flash série alternatif via script `tools/efm8load.py` + cible Makefile
   `bird-sanctuary/bluejay`, ce dépôt) — le CHANGELOG garde la trace de l'ancien, pas du nouveau.
 - Changelog généré via `npx mathiasvr/generate-changelog`, autre trace de l'héritage historique.
 
-## 6. Document fourni (synthèse de « Bluejay.asm » v0.19.2) — écart de version avec ce dépôt
+## 6. Mise à jour par rapport à la version réelle du dépôt (v0.21.1-RC1)
 
-> Un document utilisateur (« Bluejay v0.19.2 – synthèse de Bluejay.asm ») a été fourni pour ce
-> firmware. **Écart constaté et vérifié par lecture directe du code** (`bluejay/src/`, commit
-> `d47149e5` / tag `v0.21.1-RC1`, confirmé section 1 ci-dessus) : le document décrit **une version
-> antérieure et une structure de fichier différente** de celle réellement présente sur `test`.
+> Un document utilisateur (« Bluejay v0.19.2 – synthèse de Bluejay.asm ») avait été fourni pour ce
+> firmware, décrivant une version antérieure (v0.19.2, commit `b803b8d`, 26/02/2023) et une
+> structure de fichier différente (1 seul fichier `Bluejay.asm` de 4 676 lignes). **Tout le code
+> réellement présent sur `test` a maintenant été lu en entier** (`src/Bluejay.asm`, 1 120 lignes, et
+> les 14 fichiers `src/Modules/*.asm` + `Settings/BluejaySettings.asm`, 5 540 lignes au total,
+> v0.21.1-RC1, commit `d47149e5`/`1b0802d`) et cette section remplace la confrontation précédente par
+> une synthèse vérifiée directement sur ce code, pas sur le document externe.
 
-| Point | Document fourni | Dépôt réel (`test`, v0.21.1-RC1) |
+### 6.1 Carte du dépôt réel (modulaire, pas monolithique)
+
+| Fichier | Lignes | Contenu (lu en entier) |
 |---|---|---|
-| Version | v0.19.2, commit `b803b8d`, 26/02/2023 | v0.21.1-RC1 (voir section 1) |
-| Structure du fichier | 1 seul fichier `Bluejay.asm`, **4 676 lignes**, tout le firmware dedans | `src/Bluejay.asm` = **1 120 lignes** (programme principal) + 14 fichiers `src/Modules/*.asm` (ex. `DShot.asm`, `Commutation.asm`, `Isrs.asm`, `Scheduler.asm`, `Timing.asm`, `Eeprom.asm`, `Settings.asm`…), **5 490 lignes** au total dans `Modules/` |
-| Conséquence | Tous les numéros de ligne du document (ex. « commutation lignes 1987-2968 ») | **ne correspondent à aucun emplacement du code actuel** — le code a été réorganisé en modules entre ces deux versions |
+| `Bluejay.asm` | 1120 | Table de brochage par layout (A-Z, BB1/BB2/BB51), programme principal : init MCU, détection DShot300/600, armement, démarrage, boucle `run1`-`run6`, sortie, reset |
+| `Modules/Isrs.asm` | 635 | Les 7 routines d'interruption : Timer0 (télémétrie bit-bang), Timer1 (décodage DShot + PWM), Timer2 (timeout 16/32 ms), Timer3 (timing de commutation), Int0 (capture DShot), Int1 (sync trame), PCA (vide, `reti` seul) |
+| `Modules/Timing.asm` | 859 | Calcul de la période de commutation (moyenne glissante), avance de commutation (15°/22,5°/30° selon réglage), lecture du comparateur BEMF avec intégrité, timeout de recherche du passage par zéro |
+| `Modules/DShot.asm` | 585 | Détection du niveau DShot, traitement des commandes, construction + encodage GCR du paquet de télémétrie |
+| `Modules/Commutation.asm` | 185 | Les 6 transitions de commutation + leurs variantes inversées (bidirectionnel) |
+| `Modules/Scheduler.asm` | 370 | Ordonnanceur 8 pas × 128 ms (1024 ms/cycle) : température, trames EDT |
+| `Modules/Eeprom.asm` | 293 | Lecture/écriture de l'« EEPROM » (segment de flash), tag de layout (48 octets), mélodie (140 octets réservés) |
+| `Modules/Fx.asm` | 347 | Attentes millisecondes, bips, mélodie de démarrage, LED |
+| `Modules/Settings.asm` | 207 | Valeurs par défaut, décodage des réglages en variables de travail |
+| `Modules/Macros.asm` | 343 | Macros matérielles (FET, PWM, comparateur…), par layout |
+| `Modules/Common.asm` | 261 | Sélection du layout/MCU, table d'interruptions, macros d'horloge/flash |
+| `Modules/Power.asm` | 134 | Limite de PWM par régime (bas et haut) |
+| `Modules/Enums.asm` | 68 | Constantes (types MCU, fréquences PWM, codes de commande DShot) |
+| `Modules/Codespace.asm`, `Modules/McuOffsets.asm` | 49 + 34 | Segments mémoire et décalages MCU |
+| `Settings/BluejaySettings.asm` | 50 | Valeurs par défaut des réglages programmables |
 
-**Donc :** les numéros de ligne cités par le document ne sont pas réutilisables ici. Seul le contenu
-conceptuel a été confronté au code actuel (`Modules/Enums.asm`, `Settings/BluejaySettings.asm`,
-`Modules/DShot.asm`, lus directement) :
+### 6.2 Écarts vérifiés avec le document fourni (v0.19.2)
 
-| Élément du document | Toujours vrai en v0.21.1-RC1 ? | Vérification |
-|---|---|---|
-| Commutation 6 états, sans capteur (BEMF), séquence 15°/15°/7,5°/22,5° | Non revérifié ligne à ligne (module `Commutation.asm` non lu en entier cette session) — **non contredit** par ce qui a été lu | — |
-| Codes des commandes DShot (1-5 bips, 6 info ESC, 7/8 sens, 9/10 bidir, 12 sauvegarde, 13/14 EDT, 20/21 sens temporaire) | **Oui, identique** | `Modules/Enums.asm:54-68` — correspondance exacte, y compris `CMD_ESC_INFO EQU 6` (absent du tableau du document) |
-| `Direction` défaut = 1 (normal) | Oui | `BluejaySettings.asm:34` |
-| `Comm timing` défaut = 4 | Oui | `BluejaySettings.asm:35` |
-| `Demag comp` défaut = 2 | Oui | `BluejaySettings.asm:36` |
-| `Braking strength` défaut = 255 (100 %) | Oui | `BluejaySettings.asm:49` |
-| `Beacon delay` défaut = 10 min | Oui (valeur 4 = 10 m) | `BluejaySettings.asm:37` |
-| `Temperature protection` défaut = 140 °C | **Non** — défaut réel = **0 = désactivée** (le document le notait déjà lui-même comme nuance : « désactivée par défaut dans le code actuel ») | `BluejaySettings.asm:38`, `DEFAULT_PGM_ENABLE_TEMP_PROT EQU 0` |
-| `Startup power min/max` défaut = 51 / 25 | **Non — changé** : défaut réel = **21 / 5** | `BluejaySettings.asm:43,46` |
-| Réglage `Safety arm` (bloque le démarrage tant que l'EDT n'est pas confirmée active) | **Absent du document** (ajout postérieur à v0.19.2) | `BluejaySettings.asm:50`, déjà documenté section 3 de cette fiche (`Pgm_Safety_Arm`) |
+| Élément | Document (v0.19.2) | Dépôt réel (v0.21.1-RC1) | Vérifié |
+|---|---|---|---|
+| Cadencement de l'ordonnanceur | 32 ms/pas, cycle 256 ms | **128 ms/pas, cycle 1024 ms** | `Scheduler.asm:30-64` (constante `SCHEDULER_COUNTER_DIVIDER_POW2 EQU 3`) |
+| `Startup power min/max` | 51 / 25 | **21 / 5** | `BluejaySettings.asm:43,46` |
+| Réglage `Safety arm` | Absent | Présent, **désactivé par défaut** | `BluejaySettings.asm:50` |
+| Taille de la mélodie | 128 octets | **140 octets réservés en flash** (`MELODY_SIZE`), dont 4 d'en-tête + 124 utiles (62 paires) | `Eeprom.asm:36`, `Fx.asm:258-307` |
+| Restart ADC en fin de pas d'ordonnanceur | Implicite pas 7 seulement | **Chaque pas impair** relance l'ADC (`Restart_Adc`), pas seulement le pas 7 | `Scheduler.asm:251,267,283,365-370` |
+| Codes de commande DShot (1-5, 7-14, 20-21) | Identiques | **Identiques**, plus `CMD_ESC_INFO EQU 6` (non traité par `dshot_cmd_check` dans le code lu — aucune action associée trouvée) | `Enums.asm:54-68`, `DShot.asm:79-216` |
+| `Direction`/`Comm timing`/`Demag comp`/`Braking strength`/`Beacon delay` par défaut | 1 / 4 / 2 / 255 / 10 min | **Identiques** | `BluejaySettings.asm:34-37,49` |
+| `Temperature protection` par défaut | 140 °C (nuancé par le document lui-même) | **0 = désactivée** | `BluejaySettings.asm:38` |
 
-**Conclusions du document à prendre avec cette réserve de version**, reprises telles quelles mais
-non re-vérifiées ligne à ligne sur le code actuel : principe de commutation BEMF/PWM amortie,
-mécanisme de télémétrie DShot bidirectionnel (régime + EDT température/statut/debug toutes les
-256 ms), absence de tension/courant en EDT (cohérent avec la section 3 ci-dessus, vérifiée
-indépendamment), et les points projet suivants :
+### 6.3 Confirmé exact malgré l'écart de version
 
-| Sujet | Conséquence pour le projet | Statut |
-|---|---|---|
-| `dshot_bidir` et `motor_poles` doivent être corrects côté Betaflight pour lire le régime | Prérequis des tests 1.4/2.1 du protocole de diagnostic | Non re-vérifié sur ce dépôt cette session |
-| Betaflight n'envoie la commande EDT (13) qu'à l'armement (`fc/core.c`) → température ESC indisponible moteurs désarmés | Confirme qu'elle reste en annexe du bilan de vol | Cohérent avec la logique EDT vue section 3 ; fichier `fc/core.c` non relu cette session |
-| Sens de rotation corrigible sans PC via les commandes DShot 7/8 puis 12 (onglet Moteurs/CLI Betaflight) | Piste de correction depuis la radio | Confirmé par les codes de commande (tableau ci-dessus) |
-| Armement de l'ESC : consigne nulle ~300 ms avant de pouvoir tourner | Le diagnostic doit envoyer une consigne nulle ≥ 300 ms avant le premier test | Non re-vérifié (valeur du document, module `Isrs.asm`/état `arming_wait` non relu) |
+- Nommage des builds (`A_X_5_96` = layout A, MCU X=BB51, temps mort 5, PWM 96 kHz) — `Makefile:12-18,106`.
+- Absence de tension/courant en télémétrie, principe BEMF 6 états, PWM toujours amortie.
+- Armement par consigne nulle ~300 ticks (`arming_wait`, confirmé ~300 ms par le pas de boucle).
 
 **Non trouvé / à vérifier** : la version exacte flashée sur les ESC physiques de la Matrix 1S n'est
 confirmée par aucune lecture d'EEPROM réelle (`ESC Configurator`) — le dépôt donne la version
-*source*, pas la version *flashée à l'usine* (BetaFPV peut avoir programmé d'autres valeurs, le
-document fourni le signalait déjà).
+*source*, pas la version *flashée à l'usine* (BetaFPV peut avoir programmé d'autres valeurs). Les
+points suivants, propres à Betaflight, n'ont pas été re-vérifiés dans ce monorepo cette session :
+`dshot_bidir`/`motor_poles` corrects pour lire le régime, et le moment exact où Betaflight envoie la
+commande EDT (13) à l'armement (`fc/core.c`).
