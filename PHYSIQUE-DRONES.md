@@ -7,6 +7,14 @@ numérique avec les valeurs du projet.
 **Convention de calcul** : valeur la plus pénalisante retenue quand une source hésite (résistance
 la plus élevée, rendement le plus faible, courant maximal le plus bas).
 
+**Sources Parties X-XII** (document utilisateur « Physique du vol appliquée au matériel du
+projet », 12/12/2026, lui-même basé sur) : GetFPV, Pyrodrone, rcdrone.top (RCinpower 1003, Meteor75
+Pro P1), betafpv.com (Pavo Femto/Pico II/Pro II, LAVA II, P1 Air Unit, Matrix 1S), manuel FlyfishRC
+(M10 Mini GPS), code `fc/betaflight` (commit 558b0a8 : `drivers/accgyro/accgyro_spi_bmi270.c`,
+`drivers/accgyro/gyro_sync.c`, `pg/gyro.c`, `sensors/gyro.h`, `flight/pid.c`, `pg/dyn_notch.c`,
+`pg/rpm_filter.c`, `drivers/compass/`, `sensors/compass.c`, `flight/position.c`) et
+`radio/edgetx/radio/src/boards/rm-h750/board.h` (seuils batterie GX10).
+
 ---
 
 # Partie I — Mécanique et aérodynamique
@@ -299,21 +307,73 @@ matériel réellement monté.
 `config.c:721-723` : télémétrie bidirectionnelle active ⇒ `motorUpdateRestriction ×= 2`.
 `config.c:670-686` : MCU F4/F7/G4 forcés en DSHOT300 si télémétrie bidirectionnelle active.
 
-## 24. ODR gyroscope BMI270 et boucle PID
+## 24. ODR gyroscope BMI270, Nyquist, filtre matériel
 
 `accgyro_spi_bmi270.c:133,266` : ODR fixe **3200 Hz**. `pid.c:94` :
 `DEFAULT_PID_PROCESS_DENOM = 1` ⇒ boucle PID à 3200 Hz, période **312,5 µs**.
+
+**Formule (repliement/aliasing) :** `f_repliée = |f_bruit − ODR|` quand f_bruit > ODR/2 (Nyquist).
+
+| Paramètre | BMI270 (Matrix 1S 3IN1) | ICM42688P (ancienne variante) |
+|---|---|---|
+| ODR | **3200 Hz** | 8000 Hz |
+| Nyquist (ODR/2) | **1600 Hz** | 4000 Hz |
+| Période boucle PID | 0,31 ms | 0,125 ms |
+
+**Filtre matériel interne** (`gyro_hardware_lpf`, avant échantillonnage) :
+
+| Mode | BMI270 | Effet |
+|---|---|---|
+| `NORMAL` (défaut) | OSR4 | filtrage le plus fort, le plus de retard |
+| `OPTION_1` | OSR2 | intermédiaire |
+| `OPTION_2` | NORM | filtrage le plus léger |
+| `EXPERIMENTAL` | NORM + 6,4kHz en FIFO | pas de filtrage matériel |
 
 **Vérification** : 312,5µs > 250µs (DSHOT150, le protocole le plus restrictif de la table section 23,
 même doublé par la télémétrie) ⇒ tous les protocoles restent compatibles sans ajuster
 `pid_process_denom`.
 
-## 25. Fréquences de coupure des filtres par défaut
+## 25. Chaîne de filtres logiciels et fréquences moteur
 
-| Filtre | LPF1 dynamique | LPF2 statique |
+**Chaîne par défaut** :
+```
+gyro brut (3200 Hz)
+ → LPF1 gyro dynamique PT1 : 250→500 Hz selon throttle (`sensors/gyro.h:43-44`)
+ → LPF2 gyro PT1 : 500 Hz (`sensors/gyro.h:45`)
+ → filtre RPM : 3 harmoniques, Q500, dès 100 Hz, fondu 50 Hz (si DShot bidirectionnel)
+ → notch dynamique : 3 notches, 100-600 Hz, Q300 (`pg/dyn_notch.c`)
+ → PID, D-term : LPF1 dynamique PT1 75→150 Hz (`flight/pid.h:92-93`), puis LPF2 150 Hz (`:94`)
+```
+
+**Formule (retard d'un filtre PT1) :** `retard ≈ 1 / (2π × fc)`
+
+| Filtre | fc | Retard |
 |---|---|---|
-| Gyroscope (`sensors/gyro.h:43-45`) | 250-500 Hz | 500 Hz |
-| D-term (`flight/pid.h:92-94`) | 75-150 Hz | 150 Hz |
+| LPF1 gyro (min) | 250 Hz | 0,64 ms |
+| LPF2 gyro | 500 Hz | 0,32 ms |
+| LPF1 D-term (min) | 75 Hz | 2,1 ms |
+| LPF2 D-term | 150 Hz | 1,1 ms |
+
+**Exemple (fréquence de passage de pales vs Nyquist, 3200 Hz)** — formule :
+`fondamentale = régime(tr/min)/60` ; `passage pales = fondamentale × nb pales` ; repliement si
+> 1600 Hz :
+
+| Montage | Régime | Fondamentale | Passage pales | Repliement (si >1600Hz) |
+|---|---|---|---|---|
+| Meteor75 Pro (22000KV), stationnaire | ≈28 000 tr/min | ≈470 Hz | ≈1 400 Hz | sous Nyquist |
+| Meteor75 Pro, plein gaz | ≈61 600 tr/min | ≈1 030 Hz | ≈3 080 Hz | → **≈120 Hz** |
+| Pico II 1S (1003, 18000KV), stationnaire | ≈32 000 tr/min | ≈535 Hz | ≈1 600 Hz | à la limite |
+| Pico II 1S, plein gaz | ≈50 400 tr/min | ≈840 Hz | ≈2 520 Hz | → **≈680 Hz** |
+| Femto 1S (4 pales, 40mm), stationnaire | ≈40 000 tr/min | ≈665 Hz | ≈2 660 Hz | → **≈540 Hz** |
+
+(régimes = estimations du document fourni par l'utilisateur, section 34 — pas une mesure directe.)
+Conséquence : sans filtre RPM actif, le repliement retombe dans la bande utile (quelques centaines
+de Hz) sur tous ces montages à plein gaz — `gyro_hardware_lpf = NORMAL` (défaut) reste justifié.
+
+**Filtre RPM** : nécessite DShot bidirectionnel + firmware ESC compatible (Bluejay ou équivalent,
+section 3 de `INVENTAIRE-MATERIEL.md`). **Notch dynamique** : plage par défaut 100-600 Hz — avec le
+1003 18000KV (fondamentale 535-840Hz, tableau ci-dessus), `dyn_notch_max_hz` à remonter vers
+900-1000Hz si le filtre RPM n'est pas actif.
 
 ## 26. Gains PID par défaut
 
@@ -364,6 +424,172 @@ sécurité calculable.
 
 ---
 
+---
+
+# Partie X — Capteurs annexes : télémètre ToF, boussole
+
+Ni l'un ni l'autre n'équipe le matériel actuel (`INVENTAIRE-MATERIEL.md` section 8 : seul le M10
+Mini-GPS, sans boussole, est recensé).
+
+## 29. Télémètre à temps de vol (ToF)
+
+**Formule :** `d = c × t / 2` (c ≈ 3×10⁸ m/s)
+
+**Exemple** : pour d = 1m, aller-retour = 6,7 ns ; résolution 1cm ⇒ ~67 ps à mesurer (les capteurs
+réels mesurent un déphasage de signal modulé, pas un temps brut).
+
+**Limites physiques :**
+- Cône de mesure : tache au sol ⌀ ≈ 2×h×tan(demi-angle), h = hauteur.
+- Inclinaison θ : mesure = h/cos θ (+15% à 30°) — nécessite correction par l'attitude.
+- Surface sombre/mate, eau, verre, miroirs : mesure faussée ou absente.
+- Soleil : réduit fortement la portée en extérieur (bruit de fond IR).
+- Portée minimale : quelques cm. Ultrason (HC-SR04) : 343 m/s (1m aller-retour = 5,8ms), perturbé
+  par le souffle des hélices — moins adapté qu'un ToF optique sur un multirotor.
+
+| Capteur (géré par Betaflight) | Liaison | Portée annoncée |
+|---|---|---|
+| HC-SR04 (ultrason) | GPIO | jusqu'à 4m |
+| Benewake TFmini/TF02/TF-Nova (lidar ToF) | UART | 0,4-12m / 0,4-22m / 0,1-14m |
+| MicoAir MTF01/MTF02/MTF01P/MTF02P (ToF+flux optique) | UART 115200 bauds | 8m/2,5m/12m/6m |
+
+Intègre l'estimateur d'altitude (`flight/position.c`, avec baromètre+GPS). Limite par défaut :
+`rangefinder_max_range_cm = 400`. Flux optique : maintien de position en intérieur sans GPS.
+
+**Sur la Matrix 1S 3IN1** : 4 UART, dont UART3 pour le récepteur et un pour la liaison MSP du P1 —
+GPS et télémètre se disputeraient le dernier UART libre ; pilote à cocher en compilation (absent
+par défaut de `BETAFPVG473`).
+
+## 30. Boussole (magnétomètre) et champ parasite
+
+**Formule (champ créé par un fil parcouru par un courant I, à distance r) :**
+```
+B = μ₀ × I / (2π × r)        μ₀ = 4π×10⁻⁷ T·m/A
+```
+
+**Exemple (vol moyen Meteor75 Pro, 6A, vs T/W≈4, 28A)** :
+
+| Courant | à 1 cm | à 2 cm | à 5 cm |
+|---|---|---|---|
+| 6A (vol moyen) | 120 µT | 60 µT | 24 µT |
+| 28A (T/W≈4) | 560 µT | 280 µT | 112 µT |
+
+**Champ terrestre à Vienne (approximatif, à vérifier pour la date)** : ≈48 µT, inclinaison ≈64°,
+déclinaison ≈+5° est — composante horizontale utile au cap ≈21 µT.
+
+**Conclusion** : sur un whoop 75-80mm, le champ parasite (24-560 µT selon régime) **dépasse
+largement** le champ utile (21 µT) et varie avec les gaz — la calibration ne corrige que le fer dur
+(décalage constant), pas le fer doux (déformation dépendant du courant). Boussole peu utile sur ce
+gabarit ; sans elle, le cap vient de la trajectoire GPS (fiable seulement en mouvement).
+
+Betaflight (`drivers/compass/`, `sensors/compass.c`) : QMC5883, HMC5883L, IST8310, LIS2MDL,
+LIS3MDL, MMC560x, BMM350, AK8963/8975/9916. **Sur la Matrix 1S** : bus I2C1 (SCL PA15, SDA PB7)
+déclaré pour magnétomètre et baromètre — accès aux broches et compilation avec option boussole
+**non vérifiés**. Modules GPS+boussole existants (M10+IST8310 chez FlyfishRC), plus lourds que le
+M10 Mini déjà recensé.
+
+---
+
+# Partie XI — Bilan radiofréquence multi-bandes et réglementation
+
+## 31. Longueur d'onde, pertes et zone de Fresnel
+
+**Formules :**
+```
+λ = c / f                          FSPL(dB) = 20·log₁₀(d_km) + 20·log₁₀(f_MHz) + 32,44
+rayon de Fresnel à mi-trajet (m) ≈ 17,3 × √(d_km / (4×f_GHz))
+```
+
+**Exemple (d = 1km)** :
+
+| Fréquence | λ | Perte espace libre à 1km | Rayon Fresnel à 300m | à 1km |
+|---|---|---|---|---|
+| 868 MHz (GX10, bande basse) | 34,6 cm | 91 dB | 5,1 m | 9,3 m |
+| 2,4 GHz (GX10, Matrix, XR2, T8L) | 12,5 cm | 100 dB | 3,1 m | 5,6 m |
+| 5,8 GHz (P1/VR04 HD Pro) | 5,2 cm | 108 dB | 2,0 m | 3,6 m |
+
+À puissance égale, 868MHz a **~9dB d'avance** sur 2,4GHz (portée ×2,8 en espace libre) et contourne
+mieux les obstacles — mais tous les récepteurs du parc (Matrix, XR2, T8L) sont en **2,4GHz
+uniquement** (section 1-2 `INVENTAIRE-MATERIEL.md`). Zone de Fresnel à dégager à ~60% : à 300m en
+2,4GHz, ~2m de dégagement nécessaire au milieu du trajet.
+
+## 32. Puissance d'émission : VTX et radiocommande
+
+**Formule (portée ∝ √P à distance/gain fixés) :**
+
+**P1 Air Unit** : jusqu'à 200mW en FCC, mais **25mW en CE** (réglementation) — à puissance réduite,
+portée ≈ √(25/200) ≈ **35%** de la portée à 200mW. La vidéo 5,8GHz (section 31, perte la plus
+élevée) est la bande limitante en distance.
+
+**Module GX10 MAX (radiocommande)** : 10mW à 1W — chaque ×4 de puissance double la portée en
+espace libre (+6dB). Limite réglementaire 2,4GHz en Europe : 100mW PIRE (valeur de mémoire, à
+vérifier). Pour un whoop à courte distance, 25-100mW suffisent et économisent la batterie radio.
+
+---
+
+# Partie XII — Calibration empirique et extrapolation (méthode Froude)
+
+## 33. Puissance idéale (théorie de Froude) et facteur de calibration
+
+**Formules :**
+```
+P_idéale = T^1,5 / √(2×ρ×A)        A = π×D²/4        ρ = 1,225 kg/m³ (mer), 1,20 à Vienne
+P_électrique réelle = P_idéale / (FM × η_moteur × η_ESC)
+```
+FM (facteur de mérite) ≈ 0,4-0,6 sur des hélices 40-45mm (faible nombre de Reynolds).
+
+**Calibration sur le Meteor75 Pro P1** (seul appareil complet aux données publiées) :
+masse en vol 37,5g + LAVA II 680 (16,2g) = **53,7g**, hélices 45mm, ~5,5min de vol annoncé.
+
+| Grandeur | Valeur |
+|---|---|
+| Poussée par moteur en stationnaire | 13,4g (0,132N) |
+| Charge discale | 83 N/m² |
+| Puissance idéale de sustentation (4 rotors) | 3,1 W |
+| Puissance moyenne réelle déduite (2,14Wh / 5,5min) | ≈23 W (≈6,3A moyens) |
+| **Facteur de calibration (réel/idéal)** | **≈7,6** |
+
+Ce facteur regroupe rendement aérodynamique faible, rendement moteur/ESC, vol dynamique
+(accélérations/montées, pas que stationnaire), et consommation électronique (VTX P1, caméra,
+contrôleur, récepteur) — suppose un style de vol comparable d'un montage à l'autre. **Estimation du
+document fourni par l'utilisateur, pas une mesure indépendante par cette fiche.**
+
+## 34. Extrapolation aux montages 1S avec les RCinpower 1003 18000KV (estimation, non mesurée)
+
+**Hypothèses de masse** (à peser, section 4 `INVENTAIRE-MATERIEL.md`) : 4 moteurs 1003
+(4×3,45g=13,8g) + Matrix 3,8g + P1 Air Unit 6,9g + visserie/câbles ~2g + LAVA II 680 16,2g + cadre.
+
+| Montage | Masse estimée | Hélices | Charge discale | Puissance estimée | Autonomie estimée |
+|---|---|---|---|---|---|
+| Meteor75 Pro P1 (référence) | 53,7g | 45mm | 83 N/m² | 23W | 5,5 min |
+| Pavo Pico II + 1003 + P1 + LAVA II 680 | ≈71g | 45mm | 109 N/m² | ≈35W | **≈3,5 min** |
+| Pavo Femto + 1003 + P1 + LAVA II 680 | ≈67g | 40mm | 131 N/m² | ≈37W | **≈3,5 min** |
+
+**T/W estimé (hypothèses C_T≈0,12, régime en charge = 80% de KV×3,5V) :**
+
+| Montage | Régime stationnaire estimé | T/W à 18000KV |
+|---|---|---|
+| Pavo Pico II 1S, 45mm | ≈32 000 tr/min | **≈2,4** (vole mais mollement) |
+| Pavo Femto 1S, 40mm | ≈40 000 tr/min | **≈1,6** (insuffisant — pas viable en l'état) |
+
+**Conclusion (estimation)** : le 1003 18000KV est dimensionné pour des hélices plus grandes
+(fabricant : 1,6-2"). Le Pavo Pico II (45mm) volerait, mollement ; le Pavo Femto (40mm) **n'est pas
+viable en 1S** avec ce moteur à cette masse. Les hélices 1816-3 ou 1811 45mm-3 (pas plus élevé que
+le 45mm-3 stock) compenseraient en partie sur le Pico II, au prix d'un courant plus fort. Les cadres
+Pavo, conçus pour porter un DJI O4 et ses supports, sont **lourds pour du 1S** (~+17g par rapport au
+Meteor75 Pro, ~+50% de puissance nécessaire). **Le Pavo20 Pro II reste hors du domaine 1S** (conçu
+pour 3S/4S avec moteurs 1104 7200KV, hélices 2,2" — le 1003 18000KV y est hors sujet).
+
+**Protocole de mesure pour remplacer ces estimations** (non fait ici) :
+1. Peser chaque montage complet (balance 0,1g).
+2. Blackbox Betaflight en stationnaire : courant, tension, régime moteur (DShot bidirectionnel),
+   throttle.
+3. En déduire le vrai T/W : `T/W ≈ 1/(throttle_stationnaire)^(1,5 à 2)` selon la courbe de poussée.
+4. Blackbox avec `debug_mode = GYRO_SCALED` : spectre gyro réel pour caler les filtres (section 25)
+   sur les fréquences moteur réelles plutôt que sur l'estimation.
+5. Remplacer C_T, FM et le facteur 7,6 ci-dessus par les valeurs mesurées.
+
+---
+
 ## Ce qui reste à vérifier (honnête, non comblé par approximation)
 
 - Écart non résolu R_interne RCinpower 1003 : 68mΩ vs 162mΩ (162mΩ retenue par convention).
@@ -380,3 +606,14 @@ sécurité calculable.
 - Valeurs par défaut du firmware vendeur exact `Betaflight_4.5.1_BETAFPVG473` (vs mainline du
   monorepo utilisé en Partie VIII) — non trouvées, sauf ODR BMI270.
 - Facteur d'échelle du mixer PID→PWM/DSHOT pour traduire les gains PID en unités SI — non recherché.
+- **Écart non résolu** : pas du Gemfan 1811-3 — 1,8" d'après la fiche officielle BETAFPV/Gemfan
+  (section 27), 1,1" d'après la convention de nommage « DDPP » du document utilisateur (Partie X-XII,
+  lui-même noté « à confirmer sur les fiches » par son auteur) — la valeur officielle (1,8") est
+  retenue partout dans cette fiche, l'écart lui-même n'est pas résolu.
+- Accès aux broches I2C1 (SCL PA15, SDA PB7) et compilation avec option boussole sur la Matrix 1S
+  3IN1 — déclaré dans le code mais non vérifié en pratique (section 30).
+- Valeurs C_T, FM (facteur de mérite) et facteur de calibration 7,6 (Partie XII) : estimations du
+  document utilisateur, pas des mesures indépendantes — protocole de remplacement par mesure
+  détaillé en section 34, non exécuté ici.
+- Limite réglementaire exacte 2,4GHz en Europe (100mW PIRE cité en section 32) — valeur de mémoire
+  du document utilisateur, non vérifiée auprès d'une source réglementaire officielle.
