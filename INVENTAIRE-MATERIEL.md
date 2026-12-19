@@ -56,11 +56,12 @@ Flight Controller 3IN1 HD")** :
 - RX (module ELRS embarqué) : **version d'origine non départagée entre deux pages officielles
   BETAFPV** — `ELRS 2.4G V3.5.3` sur la fiche firmware (support.betafpv.com), `V3.4.3` sur la
   fiche produit officielle (betafpv.com/products/matrix-1s-brushless-flight-controller-hd).
-  **Décision prise : ce récepteur sera reflashé en ELRS 4.2** (version pinnée dans le monorepo,
-  `elrs/` branche `test` = 4.2.0-RC1), donc la version d'origine (3.4.3 ou 3.5.3) ne sera pas celle
-  utilisée en vol. Distincte en revanche de la version du module interne GX10 MAX (3.6.3, cf.
-  section 2) — reste ouvert si ce module TX sera lui aussi mis à jour en 4.2 pour rester compatible
-  côté binding.
+  **Décision prise : tous les modules ELRS de l'écosystème (ce récepteur, le module TX interne de
+  la GX10 MAX actuellement en 3.6.3, et celui du T8L) seront reflashés en ELRS 4.2** (version
+  pinnée dans le monorepo, `elrs/` branche `test` = 4.2.0-RC1) — donc aucune des versions d'origine
+  recensées (3.4.3/3.5.3 sur le Matrix 1S 3IN1, 3.6.3 sur la GX10 MAX) ne sera celle utilisée en
+  vol ; l'ensemble de la liaison (TX et RX) sera homogène en 4.2, ce qui règle la question du
+  binding inter-versions.
 - MCU STM32G473CEU6 (168MHz), gyro BMI270 (confirmé : le modèle 3IN1 est passé au BMI270 en
   série à partir du 5 janvier 2026, ce qui correspond à la variante achetée — fiche produit
   officielle note aussi une variante ICM42688P, désormais en rupture de stock, recommandée par les
@@ -311,14 +312,6 @@ Betaflight). Le dissipateur alu est probablement destiné au Matrix FC/ESC ou à
   recommandées par BETAFPV mais absentes de la commande (section 5) — à acheter séparément avant
   le premier vol de ces deux cadres.
 - Pack de vis dédié au Pavo Pico II : absent de la commande (section 5).
-- Version d'origine de l'ELRS embarqué sur le Matrix 1S 3IN1 (V3.5.3 selon support.betafpv.com ou
-  V3.4.3 selon la fiche produit officielle betafpv.com, les deux pages du fabricant se
-  contredisant) : **point devenu secondaire** — décision prise de reflasher ce récepteur en ELRS
-  4.2 (version pinnée dans le monorepo, `elrs/` branche `test`, cf. section 3), donc la version
-  d'origine ne sera de toute façon pas celle utilisée en vol. Reste ouvert : si les autres modules
-  ELRS déjà recensés (module interne GX10 MAX en 3.6.3, T8L) suivent la même mise à jour vers 4.2
-  pour rester compatibles entre eux (ELRS nécessite généralement la même version majeure côté
-  émetteur et récepteur pour le binding).
 - Attribution exacte des 3 canopies « Canopy II for O4 Air Unit » et de la « Canopy for O4 Air
   Unit » (Green) à un cadre précis — seul le rapprochement par génération de bracket (I vs II) a pu
   être fait, pas une correspondance certaine par cadre individuel.
