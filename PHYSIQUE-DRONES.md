@@ -501,6 +501,80 @@ traduire demanderait de connaître le facteur d'échelle exact du mixer entre so
 moteur (PWM/DSHOT), **non recherché ici**. Elles sont données telles quelles, comme référence
 numérique du compromis par défaut du firmware, pas comme une grandeur physique interprétée.
 
+---
+
+# Partie IX — Géométrie propre à l'hélice (pas, ratio pas/diamètre, vitesse en bout de pale)
+
+La section 1 traite l'hélice comme un disque actuateur caractérisé uniquement par son diamètre D et
+son régime N. Mais à diamètre égal, deux hélices de **pas** différent se comportent très
+différemment — c'est une caractéristique propre à l'hélice (sa géométrie de pale), indépendante du
+moteur qui l'entraîne.
+
+## 27. Pas géométrique et ratio pas/diamètre (P/D)
+
+Le **pas géométrique** d'une hélice est la distance qu'elle parcourrait en une rotation complète si
+elle se vissait dans l'air comme une vis dans du bois, sans glissement (c'est une construction
+géométrique de l'angle de calage des pales, pas une mesure de déplacement réel observé en vol — en
+vol stationnaire, le déplacement réel par tour est nul malgré un pas non nul, car l'air glisse).
+Rapporté au diamètre D, le ratio **P/D** résume le compromis de conception :
+
+- **P/D faible** (pas petit par rapport au diamètre) : l'angle de calage des pales est faible ; à
+  régime donné, l'hélice convertit plus de couple en poussée statique et moins en vitesse de
+  traction de l'air — profil favorable au vol stationnaire, à la charge lourde à bas régime, et aux
+  prises de vue stables (cinewhoop). Contrepartie : accélération et vitesse de pointe plus faibles.
+- **P/D élevé** (pas grand par rapport au diamètre, voire > 1) : angle de calage agressif ; plus de
+  déplacement d'air par tour, donc accélération et vitesse de pointe supérieures à régime égal.
+  Contrepartie : couple de décrochage plus élevé à bas régime (l'hélice « cale » plus facilement
+  à l'arrêt ou à très bas régime) et rendement statique (g/W) moindre en vol stationnaire.
+
+**Application aux hélices effectivement commandées** (specs constructeur officielles Gemfan/BETAFPV
+— diamètre et pas convertis en pouces, ratio calculé ici) :
+
+| Référence (commande) | Diamètre | Pas | P/D | Pales | Profil physique |
+|---|---|---|---|---|---|
+| Gemfan 1609-4 (40mm) | 1,6" (40,8mm) | 0,9" | **0,56** | 4 | pas très faible → poussée statique, cinewhoop/charge lourde, peu de vitesse de pointe |
+| Gemfan 1636-4 (40mm) | 1,6" (40,8mm) | 3,6" | **2,25** | 4 | pas extrême → accélération/vitesse maximisées, rendement statique sacrifié, décrochage à bas régime plus probable |
+| Gemfan 45mm-3 (générique, Pavo Pico II) | 1,8" (45mm) | 1,5" | **0,83** | 3 | profil intermédiaire, polyvalent |
+| Gemfan 1811-3 (45mm, Meteor75 Pro) | 1,8" (45mm) | 1,8" | **1,00** | 3 | profil équilibré poussée/vitesse, pas = diamètre |
+| Gemfan 1816-3 (45mm) | 1,8" (45mm) | 1,6" | **0,89** | 3 | proche du profil équilibré, légèrement plus statique que le 1811-3 |
+| Gemfan 2218 (Pavo20 Pro II) | 2,2" (55,9mm) | 1,8" | **0,82** | 3 | profil intermédiaire, cohérent avec un cadre plus grand (section 1 : diamètre plus grand → meilleur rendement à poussée égale) |
+| Gemfan Hurricane 2015-2 | 2" (50,8mm) | 1,5" | **0,75** | 2 | bi-pale : moins de traînée/poids que 3-4 pales à diamètre égal, mais poussée par tour plus faible à régime identique (surface de pale totale réduite) |
+
+**Lecture physique directe de ce tableau, sans marketing** : les deux hélices 40mm achetées pour le
+Pavo Femto (1609-4 et 1636-4) ne sont **pas interchangeables sur le plan du comportement en vol**
+malgré un diamètre identique — leur ratio P/D diffère d'un facteur 4 (0,56 contre 2,25). La 1609-4
+est conçue pour un usage cinewhoop/charge stable, la 1636-4 pour l'accélération/racing agressif ;
+le choix entre les deux doit se faire selon l'usage visé, pas seulement selon la compatibilité
+mécanique (déjà vérifiée en section 5 de `INVENTAIRE-MATERIEL.md` — aucune des deux n'est la
+référence catalogue 3 pales recommandée officiellement pour ce cadre, rappel du point ouvert).
+
+## 28. Vitesse en bout de pale (tip speed)
+
+La vitesse de l'extrémité de la pale est **V_tip = π × D × n** (n en tours/seconde). C'est une
+grandeur propre à la géométrie de l'hélice une fois montée sur un moteur donné : elle détermine le
+bruit aérodynamique, les pertes de compressibilité (négligeables aux régimes concernés ici, très en
+dessous de Mach 1) et la contrainte centrifuge sur le matériau de la pale (∝ V_tip² à masse de pale
+fixée) — un facteur de sécurité mécanique propre au polycarbonate des hélices Gemfan utilisées,
+**non chiffré par le fabricant dans les fiches consultées ici**.
+
+**Calcul à partir d'une mesure réelle** (pas d'estimation théorique à vide, qui surestimerait
+fortement le régime réel en charge) : la mesure banc d'essai de la section 22 pour le moteur
+RCinpower « Freestyle » 1102-21000KV avec l'hélice **GF1811-3** (celle du Meteor75 Pro P1, même
+référence que celle commandée en section 5 de `INVENTAIRE-MATERIEL.md`) donne, à pleine commande :
+41 913 RPM, soit n = 698,6 tr/s. Avec D = 45mm = 0,045m :
+
+**V_tip = π × 0,045 × 698,6 ≈ 98,7 m/s ≈ 355 km/h**
+
+Cette valeur est mesurée pour un moteur 21000KV (RCinpower « Freestyle »), pas pour le moteur
+réellement monté en série sur le Meteor75 Pro P1 acheté (1102, 22000KV — KV légèrement supérieur,
+donc régime réel probablement un peu plus élevé à tension égale) ; elle n'est donc qu'un ordre de
+grandeur réaliste du même couple moteur/hélice, pas une mesure directe du matériel exact possédé.
+Aucune limite de vitesse en bout de pale n'est publiée par Gemfan pour cette référence — **non
+trouvé**, donc aucune marge de sécurité ne peut être calculée par rapport à une limite constructeur
+ici ; seule la comparaison entre références (tableau section 27) est possible sans cette donnée.
+
+---
+
 ## Ce qui reste à vérifier (honnête, non comblé par approximation)
 
 - Écart non résolu (laquelle des deux est la vraie valeur du moteur) entre deux valeurs de
@@ -514,8 +588,13 @@ numérique du compromis par défaut du firmware, pas comme une grandeur physique
   Pavo20 Pro II (fixation partielle à 2 points plutôt que 4) — non vérifié, dépend de l'espacement
   angulaire exact des deux patrons, non comparable à partir des seules fiches consultées.
 - Courbes poussée/courant réelles (bancs d'essai) des hélices Gemfan associées à chaque moteur —
-  cette fiche donne les lois physiques générales (section 1), pas des mesures chiffrées
-  spécifiques aux références exactes commandées.
+  une mesure existe pour la paire GF1811-3 + RCinpower « Freestyle » 1102-21000KV (section 22/28,
+  utile comme ordre de grandeur pour le Meteor75 Pro P1 qui utilise la même référence d'hélice),
+  mais rien pour les autres hélices commandées (1609-4, 1636-4, 45mm-3, 2218, 1816-3, Hurricane
+  2015-2) ni pour le moteur RCinpower GTS V3 1003 réellement acheté en 5 exemplaires.
+- Limite constructeur de vitesse en bout de pale (tip speed) pour les hélices Gemfan en
+  polycarbonate utilisées ici — **non trouvée** dans les fiches consultées ; impossible de calculer
+  une marge de sécurité mécanique par rapport à une limite publiée (section 28).
 - Fréquence PWM exacte, R_DS(on) des MOSFETs et courbes de pertes de commutation des ESC réellement
   utilisés (Matrix 1S 3IN1 / AM32 / Bluejay, cf. `FICHES-FORKS/`) — section 9-10 donne les
   principes physiques généraux, pas des mesures chiffrées sur ce matériel précis.

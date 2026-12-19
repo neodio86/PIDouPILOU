@@ -145,10 +145,20 @@ de chaque rapprochement.
 | Espacement de fixation caméra | 14 mm |
 
 - **Pack de vis** : BETAFPV Drone Screw Pack – Pavo Femto (1) — correspondance directe au nom.
-- **Hélice** : diamètre 40 mm, 3 pales, d'après la fiche produit du cadre. **Aucune référence à ce
-  diamètre/nombre de pales exact dans la commande.** Les deux hélices 40 mm achetées (Gemfan
-  40mm-4 1636, Gemfan 40mm-4 1609) sont du bon diamètre mais à **4 pales**, pas 3 — à vérifier
-  avant montage, ce n'est pas la référence catalogue indiquée pour ce cadre.
+- **Hélice officiellement recommandée** : diamètre 40 mm, 3 pales, d'après la fiche produit du
+  cadre — référence catalogue exacte **non trouvée** (code produit non donné par la fiche cadre).
+  **Deux hélices 40 mm sont dans la commande, mais aucune des deux n'est la référence 3 pales
+  recommandée** — ce sont des 4 pales, et surtout leur géométrie propre (pas) diverge fortement
+  l'une de l'autre (cf. `PHYSIQUE-DRONES.md` section 27, ratio pas/diamètre P/D) :
+  - **Gemfan 1609-4** (spec officielle Gemfan/getfpv) : ⌀40,8mm, pas 0,9", 4 pales, 0,5g, axe
+    1/1,5mm — P/D ≈ 0,56 (pas faible, profil poussée statique/cinewhoop, peu de vitesse de pointe).
+  - **Gemfan 1636-4** (spec officielle Gemfan/getfpv) : ⌀40,8mm, pas 3,6", 4 pales, 0,57-0,61g,
+    axe 1/1,5mm, moteur recommandé 1103-1105 — P/D ≈ 2,25 (pas très agressif, profil
+    accélération/racing, rendement statique sacrifié).
+  - Ces deux hélices ne sont donc **pas interchangeables physiquement** malgré le même diamètre :
+    le choix doit se faire selon l'usage visé (vol stable vs accélération), pas seulement selon la
+    compatibilité mécanique. À vérifier avant montage laquelle correspond à l'usage prévu du Pavo
+    Femto dans ce projet.
 - **Canopy probable, non confirmé** : « Canopy for O4 Air Unit » (Green) — espacement de fixation
   caméra de ce cadre = 14 mm ; toute caméra (quelle que soit sa marque) dont l'espacement de
   fixation correspond à 14 mm s'y loge mécaniquement. L'intitulé exact de l'article commandé n'est
@@ -170,7 +180,9 @@ de chaque rapprochement.
   le cadre s'assemble avec seulement 4 vis d'après sa fiche produit, mais ça reste un point ouvert
   à combler avant montage.
 - **Hélice** : 45 mm, 3 pales, d'après les pièces recommandées du cadre — **correspond exactement**
-  à l'article « Gemfan 45mm-3 » (gris, 1 lot) de la commande.
+  à l'article « Gemfan 45mm-3 » (gris, 1 lot) de la commande. Spec officielle Gemfan : ⌀45mm,
+  pas 1,5", 3 pales, 0,43g, axe 1/1,5mm — P/D ≈ 0,83 (profil intermédiaire poussée/vitesse,
+  cf. `PHYSIQUE-DRONES.md` section 27), cohérent avec un whoop polyvalent plutôt qu'un racer pur.
 - **Canopy probable, non confirmé** : espacement de fixation caméra identique (14 mm) à celui du
   Pavo Femto ci-dessus — l'un des « Canopy II for O4 Air Unit » de la commande peut convenir, mais
   impossible de départager lequel des deux cadres à partir du seul nom de l'article.
@@ -190,7 +202,10 @@ de chaque rapprochement.
   (sans suffixe « II ») couvre bien la révision « Pro II » réellement achetée ; à vérifier.
 - **Hélice** : référence constructeur « 2218 », 3 pales, 1,5 mm d'axe, d'après le tableau de
   spécifications du cadre. **Absente de la commande** : aucune des 6 références d'hélices achetées
-  ne correspond à ce code. Point à combler avant le premier vol de ce cadre précis.
+  ne correspond à ce code. Spec officielle Gemfan/BETAFPV (co-développée pour le Pavo20 Pro) :
+  ⌀55,9mm (2,2"), pas 1,8", 3 pales, 2,32g, axe 1,5mm — P/D ≈ 0,82, un profil intermédiaire cohérent
+  avec un cadre plus grand (diamètre supérieur → meilleur rendement à poussée égale, section 1 de
+  `PHYSIQUE-DRONES.md`). Point à combler avant le premier vol de ce cadre précis.
 - **Canopy probable, non confirmé** : espacement de fixation caméra de 20 mm (différent des deux
   cadres ci-dessus, qui sont à 14 mm) — l'un des « Canopy II for O4 Air Unit » restants peut
   convenir, mais là encore sans certitude à partir du seul nom de l'article.
@@ -212,20 +227,32 @@ consultées (specs données pour le quad assemblé, pas pour le cadre nu sépar�
 
 - **Pack de vis** : BETAFPV Drone Screw Pack – Air65/Air75/Meteor65 Pro/Meteor75 Pro/Cetus Pro (1) —
   correspondance directe au nom (le Meteor75 Pro y figure explicitement).
-- **Hélice** : 45 mm, 3 pales — d'après une source comparative (non officielle BETAFPV), le
-  Meteor75 Pro utilise le même diamètre/nombre de pales que le Pavo Pico II. Correspondrait à
-  « Gemfan 1811 45mm-3 » (1,5mm, 12 pcs/lot) comme stock dédié, **à vérifier directement sur une
-  fiche officielle BETAFPV du Meteor75 Pro** (non consultée telle quelle pour cette spec précise).
+- **Hélice confirmée officiellement (betafpv.com)** : « Gemfan 1811 3-Blade Propellers » — la fiche
+  produit officielle BETAFPV recommande explicitement cette référence pour le Meteor75 Pro II avec
+  les « 1102 Freestyle Motors (2026) ». Spec officielle : ⌀45mm, pas 1,8", 3 pales, 0,32g, axe
+  1/1,2/1,5mm — P/D = 1,00 (profil équilibré poussée/vitesse, cf. `PHYSIQUE-DRONES.md` section 27).
+  Correspond à l'article « Gemfan 1811 45mm-3 » (1,5mm, 12 pcs/lot) de la commande. **Donnée
+  empirique disponible** : un banc d'essai constructeur mesure cette hélice sur un moteur
+  RCinpower « Freestyle » 1102-21000KV (même famille 1102, KV proche du 22000KV du Meteor75 Pro P1,
+  mais pas le moteur exact) — régime 41 913 RPM à pleine commande, poussée 66,6g, courant 9,18A
+  (cf. `PHYSIQUE-DRONES.md` sections 22 et 28, vitesse en bout de pale ≈ 355 km/h calculée à partir
+  de cette mesure).
 
 ### Hélices restantes, non rattachées avec certitude à l'un des 4 cadres ci-dessus
 
-| Article | Variante | Qté |
-|---|---|---|
-| Gemfan Hurricane 2015-2 | Bleu, 1,5mm, 8 pcs/lot | 1 lot |
-| Gemfan 1816-3 | 1,5mm, 8 pcs/lot | 1 lot |
+| Article | Variante | Qté | ⌀ | Pas | Pales | Poids | P/D |
+|---|---|---|---|---|---|---|---|
+| Gemfan Hurricane 2015-2 | Bleu, 1,5mm, 8 pcs/lot | 1 lot | 50,8mm (2") | 1,5" | 2 | 0,5g | ≈0,75 |
+| Gemfan 1816-3 | 1,5mm, 8 pcs/lot | 1 lot | 45mm (1,8") | 1,6" | 3 | n.d. | ≈0,89 |
 
-Plus petites que toutes les hélices officiellement documentées ci-dessus (40/45/56mm) — **non
-vérifié** à quel usage elles correspondent dans cette commande.
+Specs officielles Gemfan (cf. `PHYSIQUE-DRONES.md` section 27 pour le détail du ratio P/D). Ni l'une
+ni l'autre ne correspond au diamètre des 4 cadres déjà traités ci-dessus (40/45/45/55,9mm attendus
+précisément par chaque cadre) à l'exception du 1816-3 qui partage le diamètre 45mm du Pavo Pico II
+et du Meteor75 Pro P1 — mais avec un pas différent (1,6" contre 1,5" et 1,8" respectivement), donc
+une géométrie distincte, pas une alternative équivalente. **Non vérifié** à quel usage précis (bi-
+pale 2" pour la Hurricane, profil intermédiaire 1,8"/1,6" pour la 1816-3) elles correspondent dans
+cette commande — hypothèse non confirmée : hélices de rechange/test plutôt que destinées à un cadre
+précis de cette liste.
 
 ### Canopies et accessoires de cadre restants (non départagés avec certitude)
 
@@ -321,15 +348,22 @@ Betaflight). Le dissipateur alu est probablement destiné au Matrix FC/ESC ou à
   qui détermine le format de télémétrie ESC disponible (EDT bidirectionnel pour Bluejay, série KISS
   pour AM32).
 - Hélice exacte « Gemfan 1611 » (Pavo Femto) et « Gemfan 2218 » (Pavo20 Pro II) : officiellement
-  recommandées par BETAFPV mais absentes de la commande (section 5) — à acheter séparément avant
-  le premier vol de ces deux cadres.
+  recommandées par BETAFPV, specs désormais connues (section 5, `PHYSIQUE-DRONES.md` section 27),
+  mais toujours **absentes de la commande** — à acheter séparément avant le premier vol de ces deux
+  cadres.
 - Pack de vis dédié au Pavo Pico II : absent de la commande (section 5).
 - Attribution exacte des 3 canopies « Canopy II for O4 Air Unit » et de la « Canopy for O4 Air
   Unit » (Green) à un cadre précis — seul le rapprochement par génération de bracket (I vs II) a pu
   être fait, pas une correspondance certaine par cadre individuel.
-- Spec officielle BETAFPV (pas seulement comparative) de l'hélice du Meteor75 Pro P1, et trou de
-  fixation moteur / espacement de fixation caméra de ce quad — non trouvés dans les fiches
-  consultées pour ce modèle précis (section 5).
+- Trou de fixation moteur / espacement de fixation caméra du Meteor75 Pro P1 — non trouvés dans les
+  fiches consultées pour ce modèle précis (section 5) ; **l'hélice, elle, est désormais confirmée
+  officiellement** (Gemfan 1811-3, cf. ci-dessus).
+- Laquelle des deux hélices 40 mm commandées (Gemfan 1609-4, pas faible/cinewhoop, ou Gemfan
+  1636-4, pas agressif/racing — P/D du simple au quadruple, `PHYSIQUE-DRONES.md` section 27) est
+  destinée au Pavo Femto, aucune des deux n'étant la référence 3 pales recommandée officiellement.
+- Limite constructeur de vitesse en bout de pale (tip speed) pour les hélices Gemfan en
+  polycarbonate — non publiée, donc aucune marge de sécurité mécanique calculable
+  (`PHYSIQUE-DRONES.md` section 28).
 - Destination réelle des 5 moteurs RCinpower GTS V3 1003 18000KV (section 4) : patron de perçage
   confirmé compatible avec Pavo Femto et Pavo Pico II uniquement (3×M1,4/⌀6,6mm), pas confirmé
   avec le Pavo20 Pro II (2 trous M2 sur le moteur contre 4 attendus par le cadre) ; et moteur
