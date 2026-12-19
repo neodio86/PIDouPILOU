@@ -44,11 +44,16 @@ pour résoudre l'écart de version déjà identifié (module interne en 3.6.3, d
 
 ## 3. Contrôleurs de vol / ESC
 
+> D'autres FC et ESC viendront compléter cette section au fil des prochaines commandes — organisée
+> par sous-section, un bloc par référence, pour rester extensible sans réécrire l'existant.
+
 | Article | Variante | Qté |
 |---|---|---|
 | Matrix 1S Brushless Flight Controller | 3IN1 (BMI270) | 1 |
 
 Se recoupe avec `03-BETAFLIGHT.md`, `04-AM32.md`, `05-BLUEJAY.md`.
+
+### Matrix 1S Brushless Flight Controller (3IN1, BMI270)
 
 **Firmware d'origine (confirmé, support.betafpv.com, fiche "Firmware for Matrix 1S Brushless
 Flight Controller 3IN1 HD")** :
@@ -85,10 +90,11 @@ Flight Controller 3IN1 HD")** :
   pour ce FC).
 
 Point résolu : la question "quel firmware tourne réellement dessus" a sa réponse officielle
-ci-dessus (Bluejay, pas AM32 ni propriétaire). Reste ouvert : si on reflashe avec les versions
-du monorepo (plus récentes) ou si on garde le firmware d'origine BETAFPV, et donc lequel des deux
-formats de télémétrie ESC (EDT bidirectionnel via Bluejay, ou KISS série via AM32) serait disponible
-en cas de passage à AM32.
+ci-dessus (Bluejay, pas AM32 ni propriétaire). Ce FC sera reflashé avec les versions du monorepo,
+conformément au but du projet (voir l'en-tête de ce document) — reste ouvert lequel des deux
+firmwares ESC suivis dans le monorepo (Bluejay ou AM32) sera effectivement utilisé (cf. liste
+« à vérifier » en fin de document), ce qui détermine le format de télémétrie ESC disponible (EDT
+bidirectionnel pour Bluejay, série KISS pour AM32).
 
 ## 4. Moteurs
 
