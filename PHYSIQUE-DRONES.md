@@ -346,10 +346,13 @@ configuration 9N12P (section 4), stator ⌀10×3mm, axe 1,5mm, dimension moteur 
 3,45g (câble 5cm), **résistance interne 68mΩ** (confirme la valeur de pyrodrone.com citée
 précédemment ; contredit la valeur de 162mΩ trouvée sur une autre page getfpv.com du même moteur —
 écart non résolu entre deux pages du même revendeur, à ne pas trancher par approximation), 1S
-uniquement, courant à vide 1,3A @5V. **Incohérence relevée dans la fiche elle-même, non résolue** :
-les lignes « Max Continuous Power(W) 3S : 54 » et « Max Current(3S) : 14,6A » mentionnent du 3S
-alors que la ligne « No. of Cells (Lipo) » du même tableau indique 1S — possible réemploi d'un
-gabarit de fiche commun à plusieurs moteurs de la gamme, non expliqué par le document lui-même.
+uniquement, courant à vide 1,3A @5V. **Point corrigé** : « Max Continuous Power(W) 3S : 54 » et
+« Max Current(3S) : 14,6A » ne désignent pas une batterie 3S — ce « 3S » est une durée, **3
+secondes** (abréviation cohérente avec la colonne « Temperature (in full throttle load 3's) » de la
+même fiche, qui utilise explicitement cette notation pour une charge de 3 secondes). Ce sont donc
+des valeurs de **courant/puissance en régime de charge courte (3s), pas des specs liées à une
+tension 3S** — cohérent avec le moteur annoncé 1S uniquement, sans incohérence réelle dans la
+fiche.
 
 **Patron de perçage corrigé** : le schéma coté de cette fiche montre **3 trous M1,4 sur un cercle
 ⌀6,60mm**, et séparément **2 trous M2** (pas 4). Ceci **corrige** la section 4 de
