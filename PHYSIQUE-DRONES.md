@@ -417,6 +417,90 @@ régime, poussée, rendement, puissance d'entrée) :
 - La tension sous charge chute légèrement avec le courant tiré (3,92V à 30% → 3,81V à 100%),
   confirmation directe de la chute de tension décrite en section 5 et 11.
 
+---
+
+# Partie VIII — Confirmation dans le code firmware (Betaflight mainline du monorepo)
+
+Les contraintes physiques décrites plus haut (sections 6, 9) ne sont pas que théoriques : le code
+du firmware Betaflight (`betaflight/src/main/`, déjà présent dans ce monorepo) encode directement
+des limites de timing physiques et des valeurs par défaut qui reflètent des compromis réels.
+**Limite honnête avant de commencer** : ce qui suit vient du Betaflight **mainline** actuellement
+pinné dans le monorepo, pas du firmware vendeur exact `Betaflight_4.5.1_BETAFPVG473` qui tourne
+réellement sur le Matrix 1S 3IN1 acheté (absent de ce dépôt, cf. `INVENTAIRE-MATERIEL.md`
+section 3) — seule la contrainte du capteur gyroscopique BMI270 (section 24) est spécifique au
+matériel effectivement possédé ; le reste est un défaut Betaflight générique, qui peut différer
+dans la version vendeur réelle.
+
+## 23. Limite de timing moteur par protocole (contrainte physique mesurée dans le code)
+
+`betaflight/src/main/config/config.c:688-709` définit, pour chaque protocole moteur, un intervalle
+minimal physique entre deux commandes (`motorUpdateRestriction`, en secondes) — c'est-à-dire la
+période de commutation la plus rapide que le protocole permet physiquement (section 9) :
+
+| Protocole | Restriction (code) | Fréquence max correspondante |
+|---|---|---|
+| PWM analogique | `1/BRUSHLESS_MOTORS_PWM_RATE` (`pg/motor.h:37` : 480) | 480 Hz |
+| Oneshot125 | 0,0005 s | 2 000 Hz |
+| Oneshot42 | 0,0001 s | 10 000 Hz |
+| DSHOT150 | 0,000250 s | 4 000 Hz |
+| DSHOT300 | 0,0001 s | 10 000 Hz |
+| DSHOT600 et autres (valeur par défaut du switch) | 0,00003125 s | 32 000 Hz |
+
+Point physique concret, confirmé par le code (`config.c:721-723`) : quand la télémétrie DSHOT
+bidirectionnelle est active, **cette restriction est doublée** (`motorUpdateRestriction *= 2`) — le
+temps nécessaire pour que l'ESC mesure et renvoie le retour de back-EMF (section 6) réduit
+physiquement de moitié le débit de commande maximal disponible. C'est une confirmation directe,
+chiffrée, du compromis qualitatif décrit en section 6 (la télémétrie a un coût en bande passante).
+
+De même, `config.c:670-686` force le protocole DSHOT300 à la place de DSHOT600 sur les MCU F4, F7
+et G4 dès que la télémétrie bidirectionnelle est active — contrainte de capacité de décodage propre
+à ces familles de microcontrôleurs, confirmant que la décision n'est pas arbitraire mais liée au
+temps de traitement physiquement disponible sur ce matériel.
+
+## 24. Fréquence d'échantillonnage du gyroscope BMI270 et boucle PID
+
+Le gyroscope **BMI270** (celui effectivement monté sur le Matrix 1S 3IN1 acheté, confirmé dans
+`INVENTAIRE-MATERIEL.md` section 3) est configuré en dur dans son driver à une fréquence
+d'échantillonnage fixe de **3200 Hz** : `drivers/accgyro/accgyro_spi_bmi270.c:133`
+(`BMI270_VAL_GYRO_CONF_ODR3200`), appliquée à l'initialisation du capteur (`accgyro_spi_bmi270.c:266`).
+
+Par défaut, `flight/pid.c:94` fixe `DEFAULT_PID_PROCESS_DENOM = 1` : la boucle PID tourne à la même
+fréquence que l'échantillonnage gyroscopique, soit **3200 Hz, période de boucle 312,5µs**. En
+confrontant ce chiffre à la table de la section 23 : à 312,5µs de période de boucle, **tous les
+protocoles moteur de la table (même avec la restriction doublée par la télémétrie) restent
+compatibles sans avoir besoin d'augmenter `pid_process_denom`** (le plus restrictif, DSHOT150 à
+250µs, reste inférieur à 312,5µs) — le code calcule et applique cette vérification automatiquement
+(`config.c:711-733`, déjà cité en section 9).
+
+## 25. Fréquences de coupure des filtres par défaut
+
+Les filtres passe-bas par défaut du firmware ne sont pas des choix arbitraires : ils reflètent un
+compromis entre laisser passer les fréquences de commande utiles (mouvements du pilote, de l'ordre
+de quelques Hz à quelques dizaines de Hz) et couper le bruit mécanique haute fréquence (vibrations
+moteur, résonances de cadre) :
+
+- Gyroscope : LPF1 dynamique **250-500 Hz** (`sensors/gyro.h:43-44`,
+  `GYRO_LPF1_DYN_MIN_HZ_DEFAULT`/`_MAX_HZ_DEFAULT`), LPF2 statique **500 Hz**
+  (`sensors/gyro.h:45`, `GYRO_LPF2_HZ_DEFAULT`).
+- D-term : LPF1 dynamique **75-150 Hz** (`flight/pid.h:92-93`), LPF2 statique **150 Hz**
+  (`flight/pid.h:94`, `DTERM_LPF2_HZ_DEFAULT`).
+
+Lien direct avec la section 3 (inertie et dynamique de vol) : un cadre plus petit/plus rigide a des
+fréquences de résonance mécanique plus élevées, ce qui permet en principe des coupures de filtre
+plus hautes (moins de retard de phase introduit par le filtre, donc plus de réactivité) sans
+laisser passer le bruit mécanique dans la boucle de contrôle — c'est le compromis physique que ces
+valeurs par défaut cherchent à équilibrer pour un cadre « générique ».
+
+## 26. Gains PID par défaut (valeurs internes, non traduites en unités SI ici)
+
+`flight/pid.h` définit les gains par défaut : `PID_ROLL_DEFAULT { 45, 80, 30, 120, 0 }`,
+`PID_PITCH_DEFAULT { 47, 84, 34, 125, 0 }`, `PID_YAW_DEFAULT { 45, 80, 0, 120, 0 }`,
+`D_MAX_DEFAULT { 40, 46, 0 }`. Ces valeurs sont en unités internes propres à Betaflight (échelles
+P/I/D/F du firmware), pas directement des N·m par rad/s d'erreur ou une autre grandeur SI — les
+traduire demanderait de connaître le facteur d'échelle exact du mixer entre sortie PID et commande
+moteur (PWM/DSHOT), **non recherché ici**. Elles sont données telles quelles, comme référence
+numérique du compromis par défaut du firmware, pas comme une grandeur physique interprétée.
+
 ## Ce qui reste à vérifier (honnête, non comblé par approximation)
 
 - Écart non résolu (laquelle des deux est la vraie valeur du moteur) entre deux valeurs de
@@ -439,3 +523,9 @@ régime, poussée, rendement, puissance d'entrée) :
   (GX10 MAX interne, T8L, Matrix 1S 3IN1) — section 12-13 donne le cadre physique, pas les valeurs
   précises de chaque module.
 - Gain et diagramme de rayonnement réels des antennes VTX et RX déjà recensées — non mesurés ici.
+- Valeurs par défaut (timing moteur, ODR gyro, filtres, gains PID) réellement présentes dans le
+  firmware vendeur `Betaflight_4.5.1_BETAFPVG473` qui tourne sur le Matrix 1S 3IN1 acheté — la
+  Partie VIII utilise le Betaflight mainline du monorepo, pas ce firmware vendeur précis (absent du
+  dépôt), à l'exception de l'ODR du BMI270 qui est propre au capteur physiquement monté.
+- Facteur d'échelle exact du mixer PID→PWM/DSHOT nécessaire pour traduire les gains PID par défaut
+  (section 26) en grandeur physique SI (N·m par rad/s d'erreur) — non recherché ici.
