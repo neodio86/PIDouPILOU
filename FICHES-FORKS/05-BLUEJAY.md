@@ -44,6 +44,14 @@ inversé). Chaque transition coupe un FET de commutation, en active un autre, r�
 nouvelle phase, puis bascule le comparateur sur la phase à surveiller — tout sous interruptions
 désactivées (`clr IE_EA` / `setb IE_EA`) pour éviter une commutation parasite.
 
+**Nuance vérifiée sur le PWM « amorti »** (`Layouts/Base.inc:224-316`, macros de FET) : la PWM n'est
+réellement **complémentaire avec insertion de temps mort** que si `DEADTIME != 0` (le FET de
+commutation — « com » — et le FET de puissance — « pwm » — sont alors pilotés séparément,
+`A_Pwm_Fet_On`/`A_Com_Fet_On` distincts) ; avec `DEADTIME == 0`, un seul FET est piloté par
+transition (le FET « com » suit simplement l'inverse du FET « pwm », pas de vrai amorti). Le build
+réel de la Matrix 1S (`A_X_5_96`, `DEADTIME=5`) est donc bien dans le cas **complémentaire amorti**,
+mais ce n'est pas vrai pour tous les builds possibles de ce firmware (ex. `DEADTIME=0`).
+
 **Séquence de démarrage** (`Bluejay.asm:594-1097`, lu en entier) : armement (consigne nulle pendant
 ~300 ticks de `Rcp_Stop_Cnt`, soit **~300 ms vérifié** dans `arming_wait`), puis `motor_start` avec
 limite de puissance initiale = `Pgm_Startup_Power_Max`, boost de puissance minimal
@@ -81,8 +89,14 @@ fil RC/DShot (`RTX_PIN`, défini par layout) :
     2S+ (`Pgm_Power_Rating`, obligatoirement 1S sur BB51).
   - **Correction vérifiée** : chaque pas impair relance une conversion ADC (`Restart_Adc`), pas
     seulement le pas 7.
-- **Confirmé absent** (recherche exhaustive, aucune occurrence) : **tension et courant ne sont jamais
-  transmis** par Bluejay — contrairement à AM32 qui envoie les deux.
+- **Confirmé absent, et expliqué au niveau registre** : `Initialize_Adc` (`Layouts/Base.inc:326-356`)
+  câble `ADC0MX` en dur sur l'entrée capteur de température interne (`#10h`) — **il n'existe aucun
+  canal ADC pour la tension** dans ce firmware, pas seulement « jamais lu en pratique ». La broche
+  « Vn » visible dans le tableau de brochage (`Layouts/BB51/A.inc:30`, `V_Mux`) n'est câblée que comme
+  référence du **comparateur** BEMF (point neutre virtuel du moteur, `Set_Comparator_Phase_A/B/C`,
+  `Base.inc:132-156`, uniquement sur BB2 — absent du multiplexage BB51), jamais comme entrée ADC. Donc
+  **tension et courant ne sont jamais transmis** par Bluejay — contrairement à AM32 qui envoie les
+  deux — pour une raison matérielle/structurelle, pas un simple choix logiciel non implémenté.
 - Particularité de sécurité : un « safety arm » peut bloquer le démarrage moteur tant que la
   télémétrie étendue n'est pas confirmée active (`Pgm_Safety_Arm`, `Bluejay.asm:693-702`,
   `Settings/BluejaySettings.asm:50` — **désactivé par défaut**, bit 0 = exiger l'EDT pour armer) —
@@ -177,3 +191,28 @@ confirmée par aucune lecture d'EEPROM réelle (`ESC Configurator`) — le dép�
 points suivants, propres à Betaflight, n'ont pas été re-vérifiés dans ce monorepo cette session :
 `dshot_bidir`/`motor_poles` corrects pour lire le régime, et le moment exact où Betaflight envoie la
 commande EDT (13) à l'armement (`fc/core.c`).
+
+### 6.4 Lecture complémentaire — fichiers restants (`Macros.asm`, `Codespace.asm`, `McuOffsets.asm`,
+`Layouts/BB51/A.inc`, `Layouts/Base.inc`), couverture 100 % du code Bluejay de ce dépôt
+
+Avec ces 5 fichiers, **l'intégralité du code source Bluejay présent dans ce monorepo a été lue**
+(programme principal + 14 modules + réglages + le fichier de layout `A` pour BB51, utilisé par le
+build `A_X_5_96` de la Matrix 1S, + sa base commune `Base.inc`).
+
+- **Horloge de la télémétrie bit-bang, indépendante du débit DShot** (`Macros.asm:30-49`, lu en
+  entier) : les délais GCR sont calculés à partir de l'horloge MCU réelle (24,5 MHz avant armement /
+  49 MHz après), pas d'une constante fixe — ce qui explique pourquoi la télémétrie reste fiable aussi
+  bien en DShot300 qu'en DShot600.
+- **Pourquoi la construction du paquet de télémétrie est découpée en 6 étapes** (confirmé
+  structurellement, pas seulement par commentaire) : la macro `Early_Return_Packet_Stage`
+  (`Macros.asm:79-94`) fait sortir la routine dès que `Flag_Timer3_Pending` passe à 1, pour rendre la
+  main à la commutation — mécanisme explicite de coopératif, pas un simple découpage arbitraire.
+- **Brochage réel du build Matrix 1S** (`Layouts/BB51/A.inc`, lu en entier) : `RTX_PIN` sur `P0.5`,
+  comparateur sur le port 0, polarité PWM non inversée, polarité FET de commutation non inversée, PWM
+  côté bas (`low`) — cohérent avec le nommage de build `A_X_5_96`.
+- **Table des décalages mémoire par MCU** (`Codespace.asm`, `McuOffsets.asm`, lus en entier) :
+  emplacements fixes en flash pour le vecteur de reset, le segment « EEPROM » émulé, le tag de layout,
+  le tag MCU, le nom et la mélodie — différents entre BB51 (`CSEG_EEPROM=3000h`,
+  `CSEG_BOOT_START=0F000h`) et BB1/BB21 (`CSEG_EEPROM=1A00h`, `CSEG_BOOT_START=1C00h`) ; confirme que
+  le bootloader et l'EEPROM sont à des adresses fixes et différentes selon la puce, information utile
+  si un flashage bas niveau (hors DShot) devait être envisagé.
